@@ -46,17 +46,6 @@ struct NP2EncodingGroup {
 // https://dev.mysql.com/doc/refman/8.0/en/charset-charsets.html
 // https://docs.python.org/3/library/codecs.html#standard-encodings
 
-// https://encoding.spec.whatwg.org/#names-and-labels
-static inline UINT GetEncodingAlias(UINT codePage) noexcept {
-	// prefer Windows ANSI code page to corresponding ISO-8859 encoding
-	// as the former contains more graphic characters in [0x80, 0xff].
-	switch (codePage) {
-	case 28591:	return 1252; // ISO 8859-1
-	case 28599: return 1254; // ISO 8859-9
-	default: return codePage;
-	}
-}
-
 // encoding list, check with tools/Misc.py after make changes
 NP2ENCODING mEncoding[] = {
 	{ CP_ACP, NCP_DEFAULT | NCP_RECODE, IDS_ENCODING_ANSI, "ANSI,ansi,ascii," },
@@ -68,296 +57,24 @@ NP2ENCODING mEncoding[] = {
 	{ CP_UTF8, NCP_UTF8 | NCP_RECODE, IDS_ENCODING_UTF8, "UTF-8,utf8,utf8mb4,cp65001," },
 	{ CP_UTF8, NCP_UTF8 | NCP_UTF8_SIGN, IDS_ENCODING_UTF8BOM, "UTF-8,utf8,utf8mb4,cp65001," },
 	{ CP_UTF7, NCP_7BIT | NCP_RECODE, IDS_ENCODING_UTF7, "UTF-7,utf7," },
-	// Latin-1
-	{ 28591, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_1, "ISO-8859-1,iso88591,cp819,latin1,ibm819,isoir100,l1,latin," },// ISO 8859-1 Latin-1; Western European (ISO)
-	{ 1252, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1252, "Windows-1252,windows1252,cp367,ibm367,us,xansi,cp1252," },// ANSI Latin-1; Western European (Windows)
-	// Windows ANSI
-	{ 1250, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1250, "Windows-1250,windows1250,xcp1250,cp1250," },// ANSI Central European; Central European (Windows)
-	{ 1251, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1251, "Windows-1251,windows1251,xcp1251,cp1251," },// ANSI Cyrillic; Cyrillic (Windows)
-	{ 1253, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1253, "Windows-1253,windows1253,cp1253," },// ANSI Greek; Greek (Windows)
-	{ 1254, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1254, "Windows-1254,windows1254,cp1254," },// ANSI Turkish; Turkish (Windows)
-	{ 1255, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1255, "Windows-1255,windows1255,cp1255," },// ANSI Hebrew; Hebrew (Windows)
-	{ 1256, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1256, "Windows-1256,windows1256,cp1256," },// ANSI Arabic; Arabic (Windows)
-	{ 1257, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1257, "Windows-1257,windows1257,cp1257," },// ANSI Baltic; Baltic (Windows)
-	{ 1258, NCP_8BIT | NCP_RECODE, IDS_ENCODING_WINDOWS1258, "Windows-1258,windows1258,cp1258," },// ANSI/OEM Vietnamese; Vietnamese (Windows)
-	{ 874, NCP_8BIT | NCP_RECODE, IDS_ENCODING_TIS620, "Windows-874,windows874,dos874,cp874,iso885911,tis620,isoir166,thai," },// ANSI/OEM Thai (ISO 8859-11); Thai (Windows)
-	{ 932, NCP_8BIT | NCP_RECODE, IDS_ENCODING_SHIFT_JIS, "Shift-JIS,shiftjis,csshiftjis,cswindows31j,mskanji,xmscp932,xsjis,cp932,sjis,ms932," },// ANSI/OEM Japanese; Japanese (Shift-JIS)
+	// Chinese
 	{ 936, NCP_8BIT | NCP_RECODE, IDS_ENCODING_GBK, "GBK,gbk,gb2312,chinese,cngb,csgb2312,csgb231280,gb231280,cp936,ms936," },// ANSI/OEM Simplified Chinese (PRC, Singapore); Chinese Simplified (GB2312)
-	{ 949, NCP_8BIT | NCP_RECODE, IDS_ENCODING_UHC, "Windows-949,windows949,ksx1001,ksc56011987,csksc5601,isoir149,korean,ksc56011989,cp949,ms949,uhc," },// ANSI/OEM Korean (Unified Hangul Code)
-	{ 950, NCP_8BIT | NCP_RECODE, IDS_ENCODING_BIG5, "BIG5,big5,cnbig5,csbig5,xxbig5,cp950,ms950," },// ANSI/OEM Traditional Chinese (Taiwan; Hong Kong SAR, PRC); Chinese Traditional (Big5)
-	// ISO-8859
-	{ 28592, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_2, "ISO-8859-2,iso88592,csisolatin2,isoir101,latin2,l2," },// Central European (ISO 8859-2); Central European (ISO)
-	{ 28593, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_3, "ISO-8859-3,iso88593,latin3,isoir109,l3," },// Latin-3 (ISO 8859-3)
-	{ 28594, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_4, "ISO-8859-4,iso88594,csisolatin4,isoir110,latin4,l4," },// Baltic (ISO 8859-4); North European
-	{ 28595, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_5, "ISO-8859-5,iso88595,csisolatincyrillic,cyrillic,isoir144," },// Cyrillic (ISO 8859-5)
-	{ 28596, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_6, "ISO-8859-6,iso88596,arabic,csisolatinarabic,ecma114,isoir127," },// Arabic (ISO 8859-6 Visual)
-	{ 28597, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_7, "ISO-8859-7,iso88597,csisolatingreek,ecma118,elot928,greek,greek8,isoir126," },// Greek (ISO 8859-7)
-	{ 28598, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_8, "ISO-8859-8,iso88598,csisolatinhebrew,hebrew,isoir138,visual," },// Hebrew (ISO 8859-8); Hebrew (ISO-Visual)
-	{ 28599, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_9, "ISO-8859-9,iso88599,csisolatin5,latin5,isoir148,l5," },// Turkish (ISO 8859-9)
-	{ 28600, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_10, "ISO-8859-10,iso885910,windows28600,latin6,l6," },// Nordic (ISO 8859-10)
-	{ 28603, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_13, "ISO-8859-13,iso885913,latin7,l7," },// Estonian (ISO 8859-13)
-	{ 28604, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_14, "ISO-8859-14,iso885914,windows28604,latin8,l8," },// Celtic (ISO 8859-14)
-	{ 28605, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_15, "ISO-8859-15,iso885915,latin9,l9," },// Latin-9 (ISO 8859-15)
-	{ 28606, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_16, "ISO-8859-16,iso885916,windows28606,latin10,l10," },// Latin-10 (ISO 8859-16)
-	// Other
 	{ 54936, NCP_8BIT | NCP_RECODE, IDS_ENCODING_GB18030, "GB18030,gb18030," },// Chinese GB18030
-	{ 20866, NCP_8BIT | NCP_RECODE, IDS_ENCODING_KOI8_R, "koi8-r,koi8r,cskoi8r,koi,koi8," },// Russian (KOI8-R); Cyrillic (KOI8-R)
-	{ 21866, NCP_8BIT | NCP_RECODE, IDS_ENCODING_KOI8_U, "koi8-u,koi8u,koi8ru," },// Ukrainian (KOI8-U); Cyrillic (KOI8-U)
-	{ 20932, NCP_8BIT | NCP_RECODE, IDS_ENCODING_EUC_JP, "euc-jp,eucjp,ujis," },// Japanese (JIS X 0208-1990 & 0212-1990)
-	{ 1361, NCP_8BIT | NCP_RECODE, IDS_ENCODING_JOHAB, "Johab,johab,cp1361,ms1361," },// Korean (Johab)
-	{ 51949, NCP_8BIT | NCP_RECODE, IDS_ENCODING_EUC_KR, "euc-kr,euckr,cseuckr," },// Korean (EUC)
-	{ 38596, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_6I, "ISO-8859-6-I,iso88596i," },// Arabic (ISO 8859-6-I Logical)
-	{ 38598, NCP_8BIT | NCP_RECODE, IDS_ENCODING_ISO8859_8I, "ISO-8859-8-I,iso88598i,logical," },// Hebrew (ISO 8859-8); Hebrew (ISO-Logical)
-	// OEM
-	{ 437, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS437, "IBM437,ibm437,437,cp437,cspc8,codepage437," },// OEM United States
-	{ 850, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS850, "IBM850,ibm850,cp850," },// OEM Multilingual Latin-1; Western European (DOS)
-	{ 858, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS858, "IBM858,ibm858,ibm00858,cp858," },// OEM Multilingual Latin-1 + Euro symbol
-	{ 852, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS852, "IBM852,ibm852,cp852," },// OEM Latin-2; Central European (DOS)
-	{ 720, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS720, "DOS-720,dos720,cp720," },// Arabic (Transparent ASMO); Arabic (DOS)
-	{ 864, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS864, "IBM864,ibm864,cp864," },// OEM Arabic; Arabic (864)
-	{ 775, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS775, "IBM775,ibm775,cp775," },// OEM Baltic; Baltic (DOS)
-	{ 855, NCP_8BIT | NCP_RECODE, IDS_ENCODING_IBM855, "IBM855,ibm855,cp855," },// OEM Cyrillic (primarily Russian)
-	{ 866, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS866, "CP866,cp866,ibm866," },// OEM Russian; Cyrillic (DOS)
-	{ 863, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS863, "IBM863,ibm863,cp863," },// OEM French Canadian; French Canadian (DOS)
-	{ 737, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS737, "IBM737,ibm737,cp737," },// OEM Greek (formerly 437G); Greek (DOS)
-	{ 869, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS869, "IBM869,ibm869,cp869," },// OEM Modern Greek; Greek, Modern (DOS)
-	{ 862, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS862, "DOS-862,dos862,cp862," },// OEM Hebrew; Hebrew (DOS)
-	{ 861, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS861, "IBM861,ibm861,cp861," },// OEM Icelandic; Icelandic (DOS)
-	{ 865, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS865, "IBM865,ibm865,cp865," },// OEM Nordic; Nordic (DOS)
-	{ 860, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS860, "IBM860,ibm860,cp860," },// OEM Portuguese; Portuguese (DOS)
-	{ 857, NCP_8BIT | NCP_RECODE, IDS_ENCODING_DOS857, "IBM857,ibm857,cp857," },// OEM Turkish; Turkish (DOS)
-	// Mac
-	{ 10000, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_ROMAN, "Macintosh,macintosh,macroman," },// MAC Roman; Western European (Mac)
-	{ 10029, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_LATIN2, "x-mac-ce,xmacce,maclatin2," },// MAC Latin-2; Central European (Mac)
-	{ 10004, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_ARABIC, "x-mac-arabic,xmacarabic," },// Arabic (Mac)
-	{ 10008, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_GB2312, "x-mac-chinesesimp,xmacchinesesimp," },// MAC Simplified Chinese (GB 2312); Chinese Simplified (Mac)
-	{ 10002, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_BIG5, "x-mac-chinesetrad,xmacchinesetrad," },// MAC Traditional Chinese (Big5); Chinese Traditional (Mac)
-	{ 10082, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_CROATIAN, "x-mac-croatian,xmaccroatian," },// Croatian (Mac)
-	{ 10007, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_CYRILLIC, "x-mac-cyrillic,xmaccyrillic," },// Cyrillic (Mac)
-	{ 10006, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_GREEK, "x-mac-greek,xmacgreek," },// Greek (Mac)
-	{ 10005, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_HEBREW, "x-mac-hebrew,xmachebrew," },// Hebrew (Mac)
-	{ 10079, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_ICELANDIC, "x-mac-icelandic,xmacicelandic," },// Icelandic (Mac)
-	{ 10001, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_JAPANESE, "x-mac-japanese,xmacjapanese," },// Japanese (Mac)
-	{ 10003, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_KOREAN, "x-mac-korean,xmackorean," },// Korean (Mac)
-	{ 10021, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_THAI, "x-mac-thai,xmacthai," },// Thai (Mac)
-	{ 10081, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_TURKISH, "x-mac-turkish,xmacturkish," },// Turkish (Mac)
-	{ 10010, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_ROMANIAN, "x-mac-romanian,xmacromanian," },// Romanian (Mac)
-	{ 10017, NCP_8BIT | NCP_RECODE, IDS_ENCODING_MAC_UKRAINIAN, "x-mac-ukrainian,xmacukrainian," },// Ukrainian (Mac)
-	//{ NCP_8BIT | NCP_RECODE, 708, "ASMO-708,asmo708,", 0, nullptr },// Arabic (ASMO 708); ISO 8859-6
-	//{ NCP_8BIT | NCP_RECODE, 709, "ASMO-709,asmo709,", 0, nullptr },// Arabic (ASMO-449+, BCON V4)
-	//{ NCP_8BIT | NCP_RECODE, 710, "ASMO-710,asmo710,", 0, nullptr },// Arabic - Transparent Arabic
-	//{ NCP_8BIT | NCP_RECODE, 29001, "x-Europa,xeuropa,", 0, nullptr },// Europa 3
-	{ 37, NCP_8BIT | NCP_RECODE, IDS_ENCODING_IBM037, "ebcdic-cp-us,ebcdiccpus,ebcdiccpca,ebcdiccpwt,ebcdiccpnl,ibm037,cp037," },// IBM EBCDIC US-Canada
-	{ 1140, NCP_8BIT | NCP_RECODE, IDS_ENCODING_IBM1140, "x-ebcdic-cp-us-euro,xebcdiccpuseuro,ibm1140," },// IBM EBCDIC US-Canada (037 + Euro symbol); IBM EBCDIC (US-Canada-Euro)
-	{ 500, NCP_8BIT | NCP_RECODE, IDS_ENCODING_IBM500, "x-ebcdic-international,xebcdicinternational,ibm500,cp500," },// IBM EBCDIC International
-	{ 870, NCP_8BIT | NCP_RECODE, IDS_ENCODING_IBM870, "CP870,cp870,ebcdiccproece,ebcdiccpyu,csibm870,ibm870," },// IBM EBCDIC Multilingual/ROECE (Latin-2); IBM EBCDIC Multilingual Latin-2
-	{ 875, NCP_8BIT | NCP_RECODE, IDS_ENCODING_CP875, "x-EBCDIC-GreekModern,xebcdicgreekmodern,cp875," },// IBM EBCDIC Greek Modern
-	{ 1026, NCP_8BIT | NCP_RECODE, IDS_ENCODING_IBM1026, "CP1026,cp1026,csibm1026,ibm1026," },// IBM EBCDIC Turkish (Latin-5)
-	//{ NCP_8BIT | NCP_RECODE, 1047, "IBM01047,ibm01047,", 00000, nullptr },// IBM EBCDIC Latin-1/Open System
-	//{ NCP_8BIT | NCP_RECODE, 1141, "x-ebcdic-germany-euro,xebcdicgermanyeuro,", 00000, nullptr },// IBM EBCDIC Germany (20273 + Euro symbol); IBM EBCDIC (Germany-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1142, "x-ebcdic-denmarknorway-euro,xebcdicdenmarknorwayeuro,", 00000, nullptr },// IBM EBCDIC Denmark-Norway (20277 + Euro symbol); IBM EBCDIC (Denmark-Norway-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1143, "x-ebcdic-finlandsweden-euro,xebcdicfinlandswedeneuro,", 00000, nullptr },// IBM EBCDIC Finland-Sweden (20278 + Euro symbol); IBM EBCDIC (Finland-Sweden-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1144, "x-ebcdic-italy-euro,xebcdicitalyeuro,", 00000, nullptr },// IBM EBCDIC Italy (20280 + Euro symbol); IBM EBCDIC (Italy-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1145, "x-ebcdic-spain-euro,xebcdicspaineuro,", 00000, nullptr },// IBM EBCDIC Latin America-Spain (20284 + Euro symbol); IBM EBCDIC (Spain-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1146, "x-ebcdic-uk-euro,xebcdicukeuro,", 00000, nullptr },// IBM EBCDIC United Kingdom (20285 + Euro symbol); IBM EBCDIC (UK-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1147, "x-ebcdic-france-euro,xebcdicfranceeuro,", 00000, nullptr },// IBM EBCDIC France (20297 + Euro symbol); IBM EBCDIC (France-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1148, "x-ebcdic-international-euro,xebcdicinternationaleuro,", 00000, nullptr },// IBM EBCDIC International (500 + Euro symbol); IBM EBCDIC (International-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 1149, "x-ebcdic-icelandic-euro,xebcdicicelandiceuro,", 00000, nullptr },// IBM EBCDIC Icelandic (20871 + Euro symbol); IBM EBCDIC (Icelandic-Euro)
-	//{ NCP_8BIT | NCP_RECODE, 20273, "x-EBCDIC-Germany,xebcdicgermany,", 00000, nullptr },// IBM EBCDIC (Germany)
-	//{ NCP_8BIT | NCP_RECODE, 20277, "x-EBCDIC-DenmarkNorway,xebcdicdenmarknorway,ebcdiccpdk,ebcdiccpno,", 00000, nullptr },// IBM EBCDIC (Denmark-Norway)
-	//{ NCP_8BIT | NCP_RECODE, 20278, "x-EBCDIC-FinlandSweden,xebcdicfinlandsweden,ebcdicpfi,ebcdiccpse,", 00000, nullptr },// IBM EBCDIC (Finland-Sweden)
-	//{ NCP_8BIT | NCP_RECODE, 20280, "x-EBCDIC-Italy,xebcdicitaly,", 00000, nullptr },// IBM EBCDIC (Italy)
-	//{ NCP_8BIT | NCP_RECODE, 20284, "x-EBCDIC-Spain,xebcdicspain,ebcdiccpes,", 00000, nullptr },// IBM EBCDIC (Latin America-Spain)
-	//{ NCP_8BIT | NCP_RECODE, 20285, "x-EBCDIC-UK,xebcdicuk,ebcdiccpgb,", 00000, nullptr },// IBM EBCDIC (United Kingdom)
-	//{ NCP_8BIT | NCP_RECODE, 20290, "x-EBCDIC-JapaneseKatakana,xebcdicjapanesekatakana,", 00000, nullptr },// IBM EBCDIC (Japanese Katakana)
-	//{ NCP_8BIT | NCP_RECODE, 20297, "x-EBCDIC-France,xebcdicfrance,ebcdiccpfr,", 00000, nullptr },// IBM EBCDIC (France)
-	//{ NCP_8BIT | NCP_RECODE, 20420, "x-EBCDIC-Arabic,xebcdicarabic,ebcdiccpar1,", 00000, nullptr },// IBM EBCDIC (Arabic)
-	//{ NCP_8BIT | NCP_RECODE, 20423, "x-EBCDIC-Greek,xebcdicgreek,ebcdiccpgr,", 00000, nullptr },// IBM EBCDIC (Greek)
-	//{ NCP_8BIT | NCP_RECODE, 20424, "x-EBCDIC-Hebrew,xebcdichebrew,ebcdiccphe,", 00000, nullptr },// IBM EBCDIC (Hebrew)
-	//{ NCP_8BIT | NCP_RECODE, 20833, "x-EBCDIC-KoreanExtended,xebcdickoreanextended,", 00000, nullptr },// IBM EBCDIC (Korean Extended)
-	//{ NCP_8BIT | NCP_RECODE, 20838, "x-EBCDIC-Thai,xebcdicthai,ibmthai,csibmthai,", 00000, nullptr },// IBM EBCDIC (Thai)
-	//{ NCP_8BIT | NCP_RECODE, 20871, "x-EBCDIC-Icelandic,xebcdicicelandic,ebcdiccpis,", 00000, nullptr },// IBM EBCDIC (Icelandic)
-	//{ NCP_8BIT | NCP_RECODE, 20880, "x-EBCDIC-CyrillicRussian,xebcdiccyrillicrussian,ebcdiccyrillic,", 00000, nullptr },// IBM EBCDIC (Cyrillic Russian)
-	//{ NCP_8BIT | NCP_RECODE, 20905, "x-EBCDIC-Turkish,xebcdicturkish,ebcdiccptr,", 00000, nullptr },// IBM EBCDIC (Turkish)
-	//{ NCP_8BIT | NCP_RECODE, 20924, "IBM00924,ibm00924,ebcdiclatin9euro,", 00000, nullptr },// IBM EBCDIC Latin-1/Open System (1047 + Euro symbol)
-	//{ NCP_8BIT | NCP_RECODE, 21025, "x-EBCDIC-CyrillicSerbianBulgarian,xebcdiccyrillicserbianbulgarian,", 00000, nullptr },// IBM EBCDIC (Cyrillic Serbian-Bulgarian)
-	//{ NCP_8BIT | NCP_RECODE, 50930, "x-EBCDIC-JapaneseAndKana,xebcdicjapaneseandkana,", 00000, nullptr },// IBM EBCDIC Japanese (Katakana) Extended
-	//{ NCP_8BIT | NCP_RECODE, 50931, "x-EBCDIC-JapaneseAndUSCanada,xebcdicjapaneseanduscanada,", 00000, nullptr },// IBM EBCDIC (US-Canada and Japanese)
-	//{ NCP_8BIT | NCP_RECODE, 50933, "x-EBCDIC-KoreanAndKoreanExtended,xebcdickoreanandkoreanextended,", 00000, nullptr },// IBM EBCDIC (Korean and Korean Extended)
-	//{ NCP_8BIT | NCP_RECODE, 50935, "x-EBCDIC-SimplifiedChinese,xebcdicsimplifiedchinese,", 00000, nullptr },// IBM EBCDIC (Simplified Chinese Extended and Simplified Chinese)
-	//{ NCP_8BIT | NCP_RECODE, 50936, "x-EBCDIC-SimplifiedChinese,xebcdicsimplifiedchinese,", 00000, nullptr },// IBM EBCDIC (Chinese Simplified)
-	//{ NCP_8BIT | NCP_RECODE, 50937, "x-EBCDIC-TraditionalChinese,xebcdictraditionalchinese,", 00000, nullptr },// IBM EBCDIC (US-Canada and Traditional Chinese)
-	//{ NCP_8BIT | NCP_RECODE, 50939, "x-EBCDIC-JapaneseAndJapaneseLatin,xebcdicjapaneseandjapaneselatin,", 00000, nullptr },// IBM EBCDIC (Japanese (Latin) Extended and Japanese)
-	//{ NCP_7BIT | NCP_RECODE, 20105, "x-IA5,xia5,", 00000, nullptr },// IA5 (IRV International Alphabet No. 5, 7-bit); Western European (IA5)
-	//{ NCP_7BIT | NCP_RECODE, 20106, "x-IA5-German,xia5german,", 00000, nullptr },// German (IA5) (7-bit)
-	//{ NCP_7BIT | NCP_RECODE, 20107, "x-IA5-Swedish,xia5swedish,", 00000, nullptr },// Swedish (IA5) (7-bit)
-	//{ NCP_7BIT | NCP_RECODE, 20108, "x-IA5-Norwegian,xia5norwegian,", 00000, nullptr },// Norwegian (IA5) (7-bit)
-	//{ NCP_8BIT | NCP_RECODE, 20936, "X-CP20936,xcp20936,", 00000, nullptr },// Simplified Chinese (GB2312); Chinese Simplified (GB2312-80)
-	//{ NCP_8BIT | NCP_RECODE, 20949, "x-cp20949,xcp20949,", 00000, nullptr },// Korean Wansung
-	{ 52936, NCP_7BIT | NCP_RECODE, IDS_ENCODING_HZ_GB2312, "HZ-GB-2312,hzgb2312,hz," },// HZ-GB2312 Simplified Chinese; Chinese Simplified (HZ)
-	{ 50220, NCP_7BIT | NCP_RECODE, IDS_ENCODING_ISO2022_JP, "ISO-2022-JP,iso2022jp," },// ISO 2022 Japanese with no halfwidth Katakana; Japanese (JIS)
-	{ 50221, NCP_7BIT | NCP_RECODE, IDS_ENCODING_CS_ISO2022_JP, "csISO2022JP,csiso2022jp," },// ISO 2022 Japanese with halfwidth Katakana; Japanese (JIS-Allow 1 byte Kana)
-	{ 50222, NCP_7BIT | NCP_RECODE, IDS_ENCODING_ISO2022_JP_SOSI, "_iso-2022-jp$SIO,iso2022jpsio," },// ISO 2022 Japanese JIS X 0201-1989; Japanese (JIS-Allow 1 byte Kana - SO/SI)
-	{ 50225, NCP_7BIT | NCP_RECODE, IDS_ENCODING_ISO2022_KR, "ISO-2022-KR,iso2022kr,csiso2022kr," },// Korean (ISO-2022-KR)
-	{ 50227, NCP_7BIT | NCP_RECODE, IDS_ENCODING_ISO2022_CNS, "x-cp50227,xcp50227," },// Chinese Simplified (ISO-2022)
-	{ 50229, NCP_7BIT | NCP_RECODE, IDS_ENCODING_ISO2022_CNT, "ISO-2022-CN,iso2022cn," },// Chinese Traditional (ISO-2022)
-	{ 20000, NCP_8BIT | NCP_RECODE, IDS_ENCODING_CNS, "x-Chinese-CNS,xchinesecns," },// Chinese Traditional (CNS);  CNS Taiwan
-	//{ NCP_8BIT | NCP_RECODE, 20001, "x-cp20001,xcp20001,", 00000, nullptr },// TCA Taiwan
-	//{ NCP_8BIT | NCP_RECODE, 20002, "x-Chinese-Eten,xchineseeten,", 00000, nullptr },// Chinese Traditional (Eten); Eten Taiwan
-	//{ NCP_8BIT | NCP_RECODE, 20003, "x-cp20003,xcp20003,", 00000, nullptr },// IBM5550 Taiwan
-	//{ NCP_8BIT | NCP_RECODE, 20004, "x-cp20004,xcp20004,", 00000, nullptr },// TeleText Taiwan
-	//{ NCP_8BIT | NCP_RECODE, 20005, "x-cp20005,xcp20005,", 00000, nullptr },// Wang Taiwan
-	//{ NCP_7BIT | NCP_RECODE, 20127, "us-ascii,usascii,", 00000, nullptr },// US-ASCII (7-bit)
-	//{ NCP_8BIT | NCP_RECODE, 20261, "x-cp20261,xcp20261,", 00000, nullptr },// T.61
-	//{ NCP_8BIT | NCP_RECODE, 20269, "x-cp20269,xcp20269,", 00000, nullptr },// ISO 6937 Non-Spacing Accent
-	/*	20932 used by native API and 51932 used by .NET
-		https://blogs.msdn.microsoft.com/shawnste/2006/07/18/encoding-getencodings-has-a-couple-duplicate-names/
-		https://referencesource.microsoft.com/#mscorlib/system/text/eucjpencoding.cs
-	*/
-	//{ NCP_8BIT | NCP_RECODE, 51932, "euc-jp,eucjp,xeuc,xeucjp,", 0, nullptr },// Japanese (EUC)
-	//{ NCP_8BIT | NCP_RECODE, 51936, "euc-cn,euccn,xeuccn,", 00000, nullptr },// Chinese Simplified (EUC)
-	//{ NCP_8BIT | NCP_RECODE, 51950, "euc,euc,", 00000, nullptr },// Chinese Traditional (EUC)
-	//{ NCP_8BIT | NCP_RECODE, 57002, "x-iscii-de,xisciide,", 00000, nullptr },// ISCII Devanagari
-	//{ NCP_8BIT | NCP_RECODE, 57003, "x-iscii-be,xisciibe,", 00000, nullptr },// ISCII Bangla
-	//{ NCP_8BIT | NCP_RECODE, 57004, "x-iscii-ta,xisciita,", 00000, nullptr },// ISCII Tamil
-	//{ NCP_8BIT | NCP_RECODE, 57005, "x-iscii-te,xisciite,", 00000, nullptr },// ISCII Telugu
-	//{ NCP_8BIT | NCP_RECODE, 57006, "x-iscii-as,xisciias,", 00000, nullptr },// ISCII Assamese
-	//{ NCP_8BIT | NCP_RECODE, 57007, "x-iscii-or,xisciior,", 00000, nullptr },// ISCII Odia
-	//{ NCP_8BIT | NCP_RECODE, 57008, "x-iscii-ka,xisciika,", 00000, nullptr },// ISCII Kannada
-	//{ NCP_8BIT | NCP_RECODE, 57009, "x-iscii-ma,xisciima,", 00000, nullptr },// ISCII Malayalam
-	//{ NCP_8BIT | NCP_RECODE, 57010, "x-iscii-gu,xisciigu,", 00000, nullptr },// ISCII Gujarati
-	//{ NCP_8BIT | NCP_RECODE, 57011, "x-iscii-pa,xisciipa,", 00000, nullptr },// ISCII Panjabi
+	{ 950, NCP_8BIT | NCP_RECODE, IDS_ENCODING_BIG5, "BIG5,big5,cnbig5,csbig5,xxbig5,cp950,ms950," },// ANSI/OEM Traditional Chinese (Taiwan; Hong Kong SAR, PRC); Chinese Traditional (Big5)
 };
 
 static NP2EncodingGroup sEncodingGroupList[] = {
 	// ANSI and OEM are root node
-	{ true, IDS_ENCODINGGROUP_UNICODE, { // Unicode
-		CPI_UNICODEBOM,
-		CPI_UNICODEBEBOM,
-		CPI_UNICODE,
-		CPI_UNICODEBE,
+	{ true, IDS_ENCODINGGROUP_UNICODE, { // Unicode / UTF-8
 		CPI_UTF8,
 		CPI_UTF8SIGN,
-		CPI_UTF7,
-	}},
-	{ false, IDS_ENCODINGGROUP_WESTERNEURO, { // Western European
-		1252,		// Windows-1252
-		28591,		// Latin-1, ISO 8859-1
-		28605,		// Latin-9, ISO 8859-15
-		28604,		// Celtic Latin-8, ISO 8859-14
-		437,		// OEM United States
-		850,		// OEM Latin-1
-		858,		// OEM Latin-1 + Euro
-		860,		// OEM Portuguese
-		863,		// OEM French Canadian
-		10000, 		// Mac Roman
-	}},
-
-	// dynamic sorted groups
-	{ false, IDS_ENCODINGGROUP_ARABIC, { // Arabic
-		1256,		// Windows-1256
-		28596,		// ISO 8859-6 Visual
-		38596,		// ISO 8859-6-I Logical
-		720,		// ASMO DOS-720
-		864,		// OEM Arabic
-		10004,		// Mac (Arabic)
-	}},
-	{ false, IDS_ENCODINGGROUP_NORTHERNEURO, { // Baltic, Northern European
-		1257,		// Baltic Windows-1257
-		28594,		// Baltic Latin-4, ISO 8859-4
-		28603,		// Estonian Latin-7, ISO 8859-13
-		28600,		// Nordic Latin-6, ISO 8859-10
-		775,		// OEM Baltic
-		861,		// OEM Icelandic
-		865,		// OEM Nordic
-		10079,		// Mac (Icelandic)
-	}},
-	{ false, IDS_ENCODINGGROUP_CENTRALEURO, { // Central and Eastern European
-		1250,		// Windows-1250
-		28592,		// ISO 8859-2
-		852,		// OEM Latin-2
-		10029,		// Mac Latin-2
 	}},
 	{ false, IDS_ENCODINGGROUP_CHINESE, { // Chinese
 		// Simplified Chinese
 		936,		// GBK
 		54936,		// GB18030
-		10008,		// Mac (GB 2312)
-		50227,		// ISO-2022-CN
-		52936,		// HZ-GB2312
 		// Traditional Chinese
 		950,		// Big5
-		20000,		// CNS
-		10002,		// Mac (Big5)
-		50229,		// ISO-2022-CN
-	}},
-	{ false, IDS_ENCODINGGROUP_CYRILLIC, { // Cyrillic
-		1251,		// Windows-1251
-		28595,		// ISO 8859-5
-		20866,		// KOI8-R
-		21866,		// KOI8-U
-		866,		// OEM Russian
-		855,		// OEM Cyrillic
-		10007,		// Mac (Cyrillic)
-		10017,		// Mac (Ukrainian)
-	}},
-	{ false, IDS_ENCODINGGROUP_GREEK, { // Greek
-		1253,		// Windows-1253
-		28597,		// ISO 8859-7
-		737,		// OEM Greek
-		869,		// OEM Modern Greek
-		10006,		// Mac (Greek)
-	}},
-	{ false, IDS_ENCODINGGROUP_HEBREW, { // Hebrew
-		1255,		// Windows-1255
-		28598,		// ISO 8859-8 Visual
-		38598,		// ISO 8859-8-I Logical
-		862,		// OEM Hebrew
-		10005,		// Mac (Hebrew)
-	}},
-	{ false, IDS_ENCODINGGROUP_JAPANESE, { // Japanese
-		932,		// Shift-JIS
-		20932,		// EUC-JP
-		10001,		// Mac (Japanese)
-		50220,		// ISO-2022-JP
-		50221,		// CS ISO-2022-JP
-		50222,		// ISO-2022-JP SI/SO
-	}},
-	{ false, IDS_ENCODINGGROUP_KOREAN, { // Korean
-		949,		// UHC
-		1361,		// Johab
-		51949,		// EUC-KR
-		10003,		// Mac (Korean)
-		50225,		// ISO-2022-KR
-	}},
-	{ false, IDS_ENCODINGGROUP_SOUTHEURO, { // South European
-		// Southern European
-		28593,		// Latin-3, ISO 8859-3
-		10010,		// Mac (Romanian)
-		// Southeast European
-		28606,		// Latin-10, ISO 8859-16
-		10082,		// Mac (Croatian)
-	}},
-	{ false, IDS_ENCODINGGROUP_SOUTHASIA, { // Southeast Asia
-		874,		// Thai TIS-620, ISO 8859-11
-		10021,		// Mac (Thai)
-		1258,		// Vietnamese Windows-1258
-	}},
-	{ false, IDS_ENCODINGGROUP_TURKISH, { // Turkish
-		1254,		// Windows-1254
-		28599,		// Latin-5, ISO 8859-9
-		857,		// OEM Turkish
-		10081,		// Mac (Turkish)
-	}},
-
-	// last group
-	{ false, IDS_ENCODINGGROUP_EBCDIC, { // IBM EBCDIC
-		37,			// US-Canada
-		1140,		// US-Canada + Euro
-		500,		// International
-		870,		// Latin-2
-		875,		// Greek Modern
-		1026,		// Turkish, Latin-5
 	}},
 };
 
@@ -538,10 +255,6 @@ void Encoding_InitDefaults() noexcept {
 
 	mEncoding[CPI_OEM].uCodePage = oemcp;
 	g_DOSEncoding = CPI_OEM;
-	// Try to set the DOS encoding to DOS-437 if the default OEMCP is not DOS-437
-	if (oemcp != 437 && IsValidCodePage(437)) {
-		g_DOSEncoding = Encoding_GetIndex(437);
-	}
 }
 
 int Encoding_MapIniSetting(bool bLoad, UINT iSetting) noexcept {
@@ -652,10 +365,6 @@ struct ENCODINGENTRY {
 	WCHAR wch[256 - 2];
 };
 
-static int __cdecl CmpEncoding(const void *s1, const void *s2) noexcept {
-	return wcscmp(static_cast<const ENCODINGENTRY *>(s1)->wch, static_cast<const ENCODINGENTRY *>(s2)->wch);
-}
-
 int Encoding_GetIndex(UINT codePage) noexcept {
 	for (UINT i = CPI_UTF8; i < COUNTOF(mEncoding); i++) {
 		if (mEncoding[i].uCodePage == codePage) {
@@ -700,35 +409,6 @@ void Encoding_AddToTreeView(HWND hwnd, int idSel, bool bRecodeOnly) noexcept {
 		}
 	}
 
-	// exclude Unicode, Western European and EBCDIC
-	qsort(pEE + 2, COUNTOF(sEncodingGroupList) - 3, sizeof(ENCODINGENTRY), CmpEncoding);
-
-#if 0	// verify sEncodingGroupList
-	{
-		int encodings[COUNTOF(mEncoding)]{};
-		for (UINT i = 0; i < COUNTOF(sEncodingGroupList); i++) {
-			const NP2EncodingGroup *group = &sEncodingGroupList[i];
-			for (UINT j = 0; j < COUNTOF(group->encodings); j++) {
-				const int index = group->encodings[j];
-				if (index >= 0) {
-					encodings[index]++;
-				} else {
-					break;
-				}
-			}
-		}
-		for (UINT i = 0; i < COUNTOF(encodings); i++) {
-			const int count = encodings[i];
-			const UINT page = mEncoding[i].uCodePage;
-			if (count == 0) {
-				DebugPrintf("%s missing code page: %u\n", __func__, page);
-			} else if (count > 1) {
-				DebugPrintf("%s duplicate code page: %u\n", __func__, page);
-			}
-		}
-	}
-#endif
-
 	WCHAR wchBuf[256];
 	TVINSERTSTRUCT tvis;
 	memset(&tvis, 0, sizeof(TVINSERTSTRUCT));
@@ -738,8 +418,8 @@ void Encoding_AddToTreeView(HWND hwnd, int idSel, bool bRecodeOnly) noexcept {
 	HTREEITEM hSelNode = nullptr;
 	HTREEITEM hSelParent = nullptr;
 
-	// ANSI and OEM
-	for (int id = CPI_DEFAULT; id <= CPI_OEM; id++) {
+	// ANSI only, OEM hidden
+	for (int id = CPI_DEFAULT; id < CPI_OEM; id++) {
 		const NP2ENCODING *encoding = &mEncoding[id];
 		GetString(encoding->idsName, wchBuf, COUNTOF(wchBuf));
 		LPWSTR pwsz = StrChr(wchBuf, L';');
@@ -777,7 +457,7 @@ void Encoding_AddToTreeView(HWND hwnd, int idSel, bool bRecodeOnly) noexcept {
 		tvis.hParent = hParent;
 
 		HTREEITEM hTreeNode = TVI_FIRST;
-		bool expand = i < 2; // Unicode, Western European
+		bool expand = true; // expand all kept groups
 
 		for (UINT j = 0; j < COUNTOF(group->encodings); j++) {
 			const int id = group->encodings[j];
@@ -844,154 +524,6 @@ bool Encoding_GetFromTreeView(HWND hwnd, int *pidEncoding, bool bQuiet) noexcept
 	return false;
 }
 
-#if 0
-void Encoding_AddToListView(HWND hwnd, int idSel, bool bRecodeOnly) noexcept {
-	ENCODINGENTRY *pEE = static_cast<ENCODINGENTRY *>(NP2HeapAlloc(COUNTOF(sEncodingGroupList) * sizeof(ENCODINGENTRY)));
-	for (UINT i = 0; i < COUNTOF(mEncoding); i++) {
-		pEE[i].id = i;
-		GetString(mEncoding[i].idsName, pEE[i].wch, COUNTOF(pEE[i].wch));
-	}
-	qsort(pEE, COUNTOF(mEncoding), sizeof(ENCODINGENTRY), CmpEncoding);
-
-	WCHAR wchBuf[256];
-	LVITEM lvi;
-	memset(&lvi, 0, sizeof(LVITEM));
-	lvi.mask = LVIF_PARAM | LVIF_TEXT | LVIF_IMAGE;
-	lvi.pszText = wchBuf;
-
-	int iSelItem = -1;
-	for (UINT i = 0; i < COUNTOF(mEncoding); i++) {
-		const int id = pEE[i].id;
-		const NP2ENCODING *encoding = &mEncoding[id];
-		if (!bRecodeOnly || (encoding->uFlags & NCP_RECODE)) {
-			lvi.iItem = ListView_GetItemCount(hwnd);
-			LPWSTR pwsz = StrChr(pEE[i].wch, L';');
-			if (pwsz != nullptr) {
-				lstrcpyn(wchBuf, pwsz + 1, COUNTOF(wchBuf));
-				pwsz = StrChr(wchBuf, L';');
-				if (pwsz != nullptr) {
-					*pwsz = L'\0';
-				}
-			} else {
-				lstrcpyn(wchBuf, pEE[i].wch, COUNTOF(wchBuf));
-			}
-
-			if (id <= CPI_OEM) {
-				StrCatBuff(wchBuf, wchANSI[id], COUNTOF(wchBuf));
-			}
-
-			lvi.iImage = GetEncodingImageIndex(encoding);
-			lvi.lParam = AsInteger<LPARAM>(id);
-			ListView_InsertItem(hwnd, &lvi);
-
-			if (idSel == id) {
-				iSelItem = lvi.iItem;
-			}
-		}
-	}
-
-	NP2HeapFree(pEE);
-
-	if (iSelItem >= 0) {
-		ListView_SetItemState(hwnd, iSelItem, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-		ListView_EnsureVisible(hwnd, iSelItem, FALSE);
-	} else {
-		ListView_SetItemState(hwnd, 0, LVIS_FOCUSED, LVIS_FOCUSED);
-		ListView_EnsureVisible(hwnd, 0, FALSE);
-	}
-}
-
-bool Encoding_GetFromListView(HWND hwnd, int *pidEncoding) noexcept {
-	LVITEM lvi;
-
-	lvi.iItem = ListView_GetNextItem(hwnd, -1, LVNI_ALL | LVNI_SELECTED);
-	lvi.iSubItem = 0;
-	lvi.mask = LVIF_PARAM;
-
-	if (ListView_GetItem(hwnd, &lvi)) {
-		if (Encoding_IsValid(static_cast<int>(lvi.lParam))) {
-			*pidEncoding = static_cast<int>(lvi.lParam);
-			return true;
-		}
-		MsgBoxWarn(MB_OK, IDS_ERR_ENCODINGNA);
-	}
-
-	return false;
-}
-
-void Encoding_AddToComboboxEx(HWND hwnd, int idSel, bool bRecodeOnly) noexcept {
-	ENCODINGENTRY *pEE = static_cast<ENCODINGENTRY *>(NP2HeapAlloc(COUNTOF(sEncodingGroupList) * sizeof(ENCODINGENTRY)));
-	for (UINT i = 0; i < COUNTOF(mEncoding); i++) {
-		pEE[i].id = i;
-		GetString(mEncoding[i].idsName, pEE[i].wch, COUNTOF(pEE[i].wch));
-	}
-	qsort(pEE, COUNTOF(mEncoding), sizeof(ENCODINGENTRY), CmpEncoding);
-
-	WCHAR wchBuf[256];
-	COMBOBOXEXITEM cbei;
-	memset(&cbei, 0, sizeof(COMBOBOXEXITEM));
-
-	cbei.mask = CBEIF_TEXT | CBEIF_IMAGE | CBEIF_SELECTEDIMAGE | CBEIF_LPARAM;
-	cbei.pszText = wchBuf;
-	cbei.cchTextMax = COUNTOF(wchBuf);
-	cbei.iImage = 0;
-	cbei.iSelectedImage = 0;
-
-	int iSelItem = -1;
-	for (UINT i = 0; i < COUNTOF(mEncoding); i++) {
-		const int id = pEE[i].id;
-		const NP2ENCODING *encoding = &mEncoding[id];
-		if (!bRecodeOnly || (encoding->uFlags & NCP_RECODE)) {
-			cbei.iItem = ComboBox_GetCount(hwnd);
-			LPWSTR pwsz = StrChr(pEE[i].wch, L';');
-			if (pwsz != nullptr) {
-				lstrcpyn(wchBuf, pwsz + 1, COUNTOF(wchBuf));
-				pwsz = StrChr(wchBuf, L';');
-				if (pwsz != nullptr) {
-					*pwsz = L'\0';
-				}
-			} else {
-				lstrcpyn(wchBuf, pEE[i].wch, COUNTOF(wchBuf));
-			}
-
-			if (id <= CPI_OEM) {
-				StrCatBuff(wchBuf, wchANSI[id], COUNTOF(wchBuf));
-			}
-
-			cbei.iImage = GetEncodingImageIndex(encoding);
-			cbei.lParam = AsInteger<LPARAM>(id);
-			SendMessage(hwnd, CBEM_INSERTITEM, 0, AsInteger<LPARAM>(&cbei));
-
-			if (idSel == id) {
-				iSelItem = static_cast<int>(cbei.iItem);
-			}
-		}
-	}
-
-	NP2HeapFree(pEE);
-
-	if (iSelItem >= 0) {
-		ComboBox_SetCurSel(hwnd, iSelItem);
-	}
-}
-
-bool Encoding_GetFromComboboxEx(HWND hwnd, int *pidEncoding) noexcept {
-	COMBOBOXEXITEM cbei;
-
-	cbei.iItem = ComboBox_GetCurSel(hwnd);
-	cbei.mask = CBEIF_LPARAM;
-
-	if (SendMessage(hwnd, CBEM_GETITEM, 0, AsInteger<LPARAM>(&cbei))) {
-		if (Encoding_IsValid(static_cast<int>(cbei.lParam))) {
-			*pidEncoding = static_cast<int>(cbei.lParam);
-			return true;
-		}
-		MsgBoxWarn(MB_OK, IDS_ERR_ENCODINGNA);
-	}
-
-	return false;
-}
-#endif
 
 //=============================================================================
 //
@@ -1100,168 +632,6 @@ static int DetectUnicode(char *pTest, DWORD nLength, bool ascii) noexcept {
 	return CPI_DEFAULT;
 }
 
-#if 0
-static int DetectUTF16Latin1(const char *pTest, DWORD nLength) noexcept {
-	const char *pt = pTest;
-	const char * const end = pt + nLength;
-
-#if NP2_USE_AVX512
-	const uint64_t high = UINT64_MAX << (nLength & (sizeof(__m512i) - 1));
-	__m512i test = _mm512_set1_epi16(-0x0100); // 0xFF00
-	uint64_t expected = 0xAAAAAAAA'AAAAAAAAULL;
-	do {
-		const __m512i chunk = _mm512_loadu_si512(pt);
-		pt += sizeof(__m512i);
-		uint64_t mask = _mm512_testn_epi8_mask(chunk, test);
-		if (andn_u64(mask, expected) != 0) {
-			if (pt > end) {
-				mask |= high;
-				if (andn_u64(mask, expected) == 0) {
-					break;
-				}
-			}
-			if ((expected & 1) == 0) {
-				expected >>= 1;
-				if (andn_u64(mask, expected) == 0) {
-					pt = pTest;
-					test = _mm512_bsrli_epi128(test, 1);
-					continue;
-				}
-			}
-			return CPI_DEFAULT;
-		}
-	} while (pt < end);
-	// end NP2_USE_AVX512
-#elif NP2_USE_AVX2
-	nLength &= sizeof(__m256i) - 1;
-	nLength = UINT32_MAX << nLength;
-#if !NP2_USE_AVX512
-	const __m256i zero = _mm256_setzero_si256();
-#endif
-	__m256i test = _mm256_set1_epi16(-0x0100); // 0xFF00
-	uint32_t expected = 0xAAAAAAAA;
-	do {
-		const __m256i chunk = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(pt));
-		pt += sizeof(__m256i);
-		if (_mm256_testz_si256(chunk, test) == 0)
-		//if (andn_u32(mask, expected) != 0)
-		{
-#if NP2_USE_AVX512
-			uint32_t mask = _mm256_testn_epi8_mask(chunk, chunk);
-#else
-			uint32_t mask = _mm256_movemask_epi8(_mm256_cmpeq_epi8(chunk, zero));
-#endif
-			if (pt > end) {
-				mask |= nLength;
-				if (andn_u32(mask, expected) == 0) {
-					break;
-				}
-			}
-			if ((expected & 1) == 0) {
-				expected >>= 1;
-				if (andn_u32(mask, expected) == 0) {
-					pt = pTest;
-					test = _mm256_srli_si256(test, 1);
-					continue;
-				}
-			}
-			return CPI_DEFAULT;
-		}
-	} while (pt < end);
-	// end NP2_USE_AVX2
-#elif NP2_USE_SSE2
-	uint32_t padding = nLength & (sizeof(__m128i) - 1);
-	const uint32_t high = UINT32_MAX << padding;
-	const uint32_t lower = ~high; // (1 << padding) - 1
-	padding = padding ? high : 0;
-	nLength &= 2*sizeof(__m128i) - 1;
-	const __m128i zero = _mm_setzero_si128();
-	uint32_t expected = 0xAAAA;
-	do {
-		const __m128i chunk1 = _mm_loadu_si128(reinterpret_cast<const __m128i *>(pt));
-		const __m128i chunk2 = _mm_loadu_si128(reinterpret_cast<const __m128i *>(pt + sizeof(__m128i)));
-		pt += 2*sizeof(__m128i);
-		uint32_t mask = ~_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_or_si128(chunk1, chunk2), zero));
-		if ((mask & expected) != 0) {
-			if (pt > end) {
-				mask = _mm_movemask_epi8(_mm_cmpeq_epi8(chunk1, zero));
-				uint32_t last = padding;
-				if (nLength > sizeof(__m128i)) {
-					last = _mm_movemask_epi8(_mm_cmpeq_epi8(chunk2, zero));
-					last &= lower;
-				}
-				mask |= last;
-				mask = ~mask;
-				if ((mask & expected) == 0) {
-					break;
-				}
-			}
-			if ((expected & 1) == 0) {
-				expected >>= 1;
-				if ((mask & expected) == 0) {
-					pt = pTest;
-					continue;
-				}
-			}
-			return CPI_DEFAULT;
-		}
-	} while (pt < end);
-	// end NP2_USE_SSE2
-#elif defined(_WIN64)
-	nLength &= sizeof(uint64_t) - 1;
-	nLength = (sizeof(uint64_t) - nLength)*8;
-	uint64_t expected = UINT64_C(0xFF00FF00FF00FF00);
-	do {
-		uint64_t value = *(reinterpret_cast<const uint64_t *>(pt));
-		pt += sizeof(uint64_t);
-		if ((value & expected) != 0) {
-			if (pt > end) {
-				value <<= nLength;
-				if ((value & expected) == 0) {
-					break;
-				}
-			}
-			if ((expected & 1) == 0) {
-				expected >>= 8;
-				if ((value & expected) == 0) {
-					pt = pTest;
-					continue;
-				}
-			}
-			return CPI_DEFAULT;
-		}
-	} while (pt < end);
-	// end _WIN64
-#else
-	nLength &= sizeof(uint32_t) - 1;
-	nLength = (sizeof(uint32_t) - nLength)*8;
-	uint32_t expected = 0xFF00FF00U;
-	do {
-		uint32_t value = *(reinterpret_cast<const uint32_t *>(pt));
-		pt += sizeof(uint32_t);
-		if ((value & expected) != 0) {
-			if (pt > end) {
-				value <<= nLength;
-				if ((value & expected) == 0) {
-					break;
-				}
-			}
-			if ((expected & 1) == 0) {
-				expected >>= 8;
-				if ((value & expected) == 0) {
-					pt = pTest;
-					continue;
-				}
-			}
-			return CPI_DEFAULT;
-		}
-	} while (pt < end);
-	// end _WIN32
-#endif
-
-	return CPI_UNICODE + (expected & 1);
-}
-#endif
 
 static int DetectUTF16LatinExt(const char *pTest, DWORD nLength) noexcept {
 	const char *pt = pTest;
@@ -1428,69 +798,6 @@ static int DetectUTF16LatinExt(const char *pTest, DWORD nLength) noexcept {
 	return CPI_UNICODE + (expected & 1);
 }
 
-#if 0
-bool IsUTF8(const char *pTest, DWORD nLength) noexcept {
-	static const uint8_t byte_class_table[256] = {
-		/* 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F */
-		/* 00 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 10 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 20 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 30 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 40 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 50 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 60 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 70 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		/* 80 */ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-		/* 90 */ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
-		/* A0 */ 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-		/* B0 */ 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-		/* C0 */ 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
-		/* D0 */ 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
-		/* E0 */ 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 7, 7,
-		/* F0 */ 9, 10, 10, 10, 11, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
-		/* 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F*/
-	};
-
-	/* state table */
-	enum utf8_state{
-		kSTART = 0, kA, kB, kC, kD, kE, kF, kG, kERROR, kNumOfStates
-	};
-
-	static const uint8_t state_table[] = {
-		/*							   kSTART, kA,     kB,     kC,     kD,     kE,     kF,     kG,     kERROR */
-		/* 0x00-0x7F: 0				*/ kSTART, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0x80-0x8F: 1				*/ kERROR, kSTART, kA,     kERROR, kA,     kB,     kERROR, kB,     kERROR,
-		/* 0x90-0x9f: 2				*/ kERROR, kSTART, kA,     kERROR, kA,     kB,     kB,     kERROR, kERROR,
-		/* 0xa0-0xbf: 3				*/ kERROR, kSTART, kA,     kA,     kERROR, kB,     kB,     kERROR, kERROR,
-		/* 0xc0-0xc1, 0xf5-0xff: 4  */ kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xc2-0xdf: 5				*/ kA,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xe0: 6					*/ kC,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xe1-0xec, 0xee-0xef: 7  */ kB,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xed: 8					*/ kD,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xf0: 9					*/ kF,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xf1-0xf3: 10			*/ kE,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR,
-		/* 0xf4: 11					*/ kG,     kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR, kERROR
-	};
-
-#define BYTE_CLASS(b) (byte_class_table[b])
-#define NEXT_STATE(b, cur) (state_table[(BYTE_CLASS(b) * kNumOfStates) + (cur)])
-
-	utf8_state current = kSTART;
-
-	const uint8_t *pt = reinterpret_cast<const uint8_t *>(pTest);
-	const uint8_t * const end = pt + nLength;
-
-	while (pt < end) {
-		current = NEXT_STATE(*pt, current);
-		if (kERROR == current) {
-			break;
-		}
-		++pt;
-	}
-
-	return current == kSTART;
-}
-#endif
 
 // https://github.com/zwegner/faster-utf8-validator
 // faster-utf8-validator
@@ -1966,30 +1273,7 @@ bool IsUTF8(const char *data, DWORD length) noexcept {
 	const uint8_t * const end = pt + length;
 	UINT state = UTF8_ACCEPT;
 
-#if 0 // NP2_USE_AVX2
-	while (pt + sizeof(__m256i) <= end) {
-		const __m256i chunk = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(pt));
-		const uint32_t mask = _mm256_movemask_epi8(chunk);
-		if (mask) {
-			// skip leading and trailing ASCII
-			const DWORD trailing = (state != UTF8_ACCEPT)? 0 : np2_ctz(mask);
-			DWORD leading;
-			_BitScanReverse(&leading, mask);
-
-			const uint8_t *temp = pt + trailing;
-			const uint8_t * const endPtr = pt + leading + 1;
-			do {
-				state = utf8_dfa[256 + state + utf8_dfa[*temp++]];
-			} while (temp < endPtr);
-			if (state == UTF8_REJECT || (leading != 31 && state != UTF8_ACCEPT)) {
-				return false;
-			}
-		} else if (state != UTF8_ACCEPT) {
-			return false;
-		}
-		pt += sizeof(__m256i);
-	}
-	// end NP2_USE_AVX2
+#if NP2_USE_SSE2
 #elif NP2_USE_SSE2
 	while (pt + 2*sizeof(__m128i) <= end) {
 		const __m128i chunk1 = _mm_loadu_si128(reinterpret_cast<const __m128i *>(pt));
@@ -2019,16 +1303,6 @@ bool IsUTF8(const char *data, DWORD length) noexcept {
 	while (pt + sizeof(uint64_t) <= end) {
 		const uint64_t val = *(reinterpret_cast<const uint64_t *>(pt));
 		if (val & UINT64_C(0x8080808080808080)) {
-#if 0
-			state = utf8_dfa[256 + state + utf8_dfa[pt[0]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[1]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[2]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[3]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[4]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[5]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[6]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[7]]];
-#else
 			// same as above
 			state = utf8_dfa[256 + state + utf8_dfa[val & 255]];
 			state = utf8_dfa[256 + state + utf8_dfa[(val >> 8) & 255]];
@@ -2038,7 +1312,6 @@ bool IsUTF8(const char *data, DWORD length) noexcept {
 			state = utf8_dfa[256 + state + utf8_dfa[(val >> 40) & 255]];
 			state = utf8_dfa[256 + state + utf8_dfa[(val >> 48) & 255]];
 			state = utf8_dfa[256 + state + utf8_dfa[val >> 56]];
-#endif
 			if (state == UTF8_REJECT) {
 				return false;
 			}
@@ -2052,18 +1325,11 @@ bool IsUTF8(const char *data, DWORD length) noexcept {
 	while (pt + sizeof(uint32_t) <= end) {
 		const uint32_t val = *(reinterpret_cast<const uint32_t *>(pt));
 		if (val & 0x80808080U) {
-#if 0
-			state = utf8_dfa[256 + state + utf8_dfa[pt[0]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[1]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[2]]];
-			state = utf8_dfa[256 + state + utf8_dfa[pt[3]]];
-#else
 			// same as above
 			state = utf8_dfa[256 + state + utf8_dfa[val & 255]];
 			state = utf8_dfa[256 + state + utf8_dfa[(val >> 8) & 255]];
 			state = utf8_dfa[256 + state + utf8_dfa[(val >> 16) & 255]];
 			state = utf8_dfa[256 + state + utf8_dfa[val >> 24]];
-#endif
 			if (state == UTF8_REJECT) {
 				return false;
 			}
@@ -2216,100 +1482,6 @@ static const char *CheckUTF7(const char *pTest, DWORD nLength) noexcept {
 #endif
 }
 
-#if 0
-/* byte length of UTF-8 sequence based on value of first byte.
-	 for UTF-16 (21-bit space), max. code length is 4, so we only need to look
-	 at 4 upper bits.
- */
-static const INT utf8_lengths[16] = {
-	1, 1, 1, 1, 1, 1, 1, 1, 	/* 0000 to 0111 : 1 byte (plain ASCII) */
-	0, 0, 0, 0, 			/* 1000 to 1011 : not valid */
-	2, 2, 				/* 1100, 1101 : 2 bytes */
-	3, 					/* 1110 : 3 bytes */
-	4					/* 1111 :4 bytes */
-};
-
-/*++
-Function :
-	UTF8_mbslen_bytes [INTERNAL]
-	Calculates the byte size of a NULL-terminated UTF-8 string.
-Parameters :
-	char *utf8_string : string to examine
-Return value :
-	size (in bytes) of a NULL-terminated UTF-8 string.
-	1 if invalid NULL-terminated UTF-8 string
---*/
-INT UTF8_mbslen_bytes(LPCSTR utf8_string) noexcept {
-	INT length = 0;
-	const uint8_t *pt = reinterpret_cast<const uint8_t *>(utf8_string);
-
-	while (*pt) {
-		INT code_size;
-		const BYTE ch = *pt;
-
-		if ((ch <= 0xF7) && (0 != (code_size = utf8_lengths[ ch >> 4 ]))) {
-			length += code_size;
-			pt += code_size;
-		} else {
-			/* we got an invalid byte value but need to count it,
-				 it will be later ignored during the string conversion */
-			//WARN("invalid first byte value 0x%02X in UTF-8 sequence!\n", byte);
-			length++;
-			pt++;
-		}
-	}
-	length++; /* include NULL terminator */
-
-	return length;
-}
-
-/*++
-Function :
-	UTF8_mbslen [INTERNAL]
-	Calculates the character size of a NULL-terminated UTF-8 string.
-Parameters :
-	char *utf8_string : string to examine
-	int byte_length : byte size of string
-Return value :
-	size (in characters) of a UTF-8 string.
-	-1 if invalid UTF-8 string
---*/
-INT UTF8_mbslen(LPCSTR source, INT byte_length) noexcept {
-	INT wchar_length = 0;
-	const uint8_t *pt = reinterpret_cast<const uint8_t *>(utf8_string);
-
-	while (byte_length > 0) {
-		INT code_size;
-		const BYTE ch = *pt;
-		/* UTF-16 can't encode 5-byte and 6-byte sequences, so maximum value
-			 for first byte is 11110111. Use lookup table to determine sequence
-			 length based on upper 4 bits of first byte */
-		if ((ch <= 0xF7) && (0 != (code_size = utf8_lengths[ ch >> 4]))) {
-			/* 1 sequence == 1 character */
-			wchar_length++;
-
-			if (code_size == 4) {
-				wchar_length++;
-			}
-
-			pt += code_size;				/* increment pointer */
-			byte_length -= code_size;		/* decrement counter*/
-		} else {
-			/*
-				 unlike UTF8_mbslen_bytes, we ignore the invalid characters.
-				 we only report the number of valid characters we have encountered
-				 to match the Windows behavior.
-			*/
-			//WARN("invalid byte 0x%02X in UTF-8 sequence, skipping it!\n",
-			//		 byte);
-			pt++;
-			byte_length--;
-		}
-	}
-
-	return wchar_length;
-}
-#endif
 
 
 LPSTR RecodeAsUTF8(LPSTR lpData, DWORD *cbData, UINT codePage, DWORD flags) noexcept {
@@ -2341,8 +1513,8 @@ int EditDetermineEncoding(LPCWSTR pszFile, char *lpData, DWORD cbData, int *enco
 		// shell script: #!/bin/sh[LF]
 		preferedEncoding = CPI_UTF8;
 	} else if (StrCaseEqual(pszExt, L".vhd") || StrCaseEqual(pszExt, L".vhdl")) {
-		// VHDL should use ISO-8859-1 8-bit encoding
-		preferedEncoding = Encoding_GetIndex(1252);
+		// VHDL should use a single byte 8-bit encoding
+		preferedEncoding = CPI_DEFAULT;
 	}
 
 	int iEncoding = CPI_DEFAULT;
@@ -2409,13 +1581,6 @@ int EditDetermineEncoding(LPCWSTR pszFile, char *lpData, DWORD cbData, int *enco
 		// odd or even byte is lower C0 control character U+0000 to U+0007
 		&& ((bom & 0xF800) == 0 || (bom & 0x00F8) == 0)
 		&& fvCurFile.mask == 0) {
-#if 0
-		// Basic Latin and Latin-1: U+0000 to U+00FF
-		iEncoding = DetectUTF16Latin1(lpData, cbData);
-		if (iEncoding != CPI_DEFAULT) {
-			return iEncoding;
-		}
-#endif
 		// Latin Extended-A U+0100 to NKo U+07FF
 		iEncoding = DetectUTF16LatinExt(lpData, cbData);
 		if (iEncoding != CPI_DEFAULT) {
@@ -2438,11 +1603,6 @@ int EditDetermineEncoding(LPCWSTR pszFile, char *lpData, DWORD cbData, int *enco
 			iEncoding = preferedEncoding;
 		} else if (sniffedEncoding >= CPI_FIRST) {
 			iEncoding = sniffedEncoding;
-			const UINT codePage = mEncoding[iEncoding].uCodePage;
-			const UINT page = GetEncodingAlias(codePage);
-			if (codePage != page) {
-				iEncoding = Encoding_GetIndex(page);
-			}
 		} else if (bLoadASCIIasUTF8) {
 			iEncoding = CPI_UTF8;
 		} else if (!Encoding_IsUnicode(iDefaultEncoding)) {
@@ -2484,12 +1644,6 @@ int EditDetermineEncoding(LPCWSTR pszFile, char *lpData, DWORD cbData, int *enco
 		if (iEncoding > CPI_DEFAULT && (mEncoding[iEncoding].uFlags & NCP_8BIT) != 0) {
 			const UINT codePage = mEncoding[iEncoding].uCodePage;
 			if (IsValidMultiByte(codePage, multiData, multiLen)) {
-				if (i == 2) {
-					const UINT page = GetEncodingAlias(codePage);
-					if (page != codePage && IsValidMultiByte(page, multiData, multiLen)) {
-						iEncoding = Encoding_GetIndex(page);
-					}
-				}
 				return iEncoding;
 			}
 		}

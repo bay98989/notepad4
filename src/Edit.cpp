@@ -24,10 +24,6 @@
 #include <shellapi.h>
 #include <commctrl.h>
 #include <commdlg.h>
-#if 0
-#include <uxtheme.h>
-#include <vssym32.h>
-#endif
 #include <ctime>
 #include <cstdio>
 #include <climits>
@@ -71,7 +67,6 @@ static LPWSTR wchAppendLines;
 
 // see TransliterateText()
 static HMODULE hELSCoreDLL = nullptr;
-// see EditShowCharacterInfo()
 static HMODULE hICUDLL = nullptr;
 // see EditCalculateExpr()
 HMODULE hPropSysDLL = nullptr;
@@ -167,16 +162,8 @@ void EditSetNewText(LPCSTR lpstrText, DWORD cbText, size_t lineCount) noexcept {
 	if (cbText > 0) {
 		SendMessage(hwndEdit, WM_SETREDRAW, FALSE, 0);
 		SciCall_SetModEventMask(SC_MOD_NONE);
-#if 0
-		StopWatch watch;
-		watch.Start();
-#endif
 		SciCall_AllocateLines(lineCount);
 		SciCall_AppendText(cbText, lpstrText);
-#if 0
-		watch.Stop();
-		watch.ShowLog("AddText time");
-#endif
 		SciCall_SetModEventMask(SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT);
 		SendMessage(hwndEdit, WM_SETREDRAW, TRUE, 0);
 		InvalidateRect(hwndEdit, nullptr, TRUE);
@@ -818,10 +805,6 @@ void EditDetectIndentation(LPCSTR lpData, DWORD cbData, EditFileVars &fv) noexce
 		return;
 	}
 
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 
 	// code based on SciTEBase::DiscoverIndentSetting().
 	cbData = min<DWORD>(cbData, 1*1024*1024);
@@ -951,14 +934,6 @@ labelStart:
 		}
 	}
 
-#if 0
-	watch.Stop();
-	const double duration = watch.Get();
-	printf("indentation %u, duration=%.06f, tab width=%d\n", (UINT)cbData, duration, prevTabWidth);
-	for (int i = 0; i < MAX_DETECTED_TAB_WIDTH + 2; i++) {
-		printf("\tindentLineCount[%d] = %u\n", i, indentLineCount[i]);
-	}
-#endif
 }
 
 //=============================================================================
@@ -1190,20 +1165,6 @@ bool EditSaveFile(LPCWSTR pszFile, int saveFlag, EditFileIOStatus &status) noexc
 
 		lpData = static_cast<char *>(NP2HeapAlloc(cbData + 1));
 		SciCall_GetText(cbData, lpData);
-#if 0
-		// FIXME: move checks in front of disk file access
-		if ((uFlags & (NCP_UNICODE | NCP_UTF8_SIGN)) == 0) {
-			EditFileVars fv;
-			fv.Init(lpData, cbData);
-			const int iAltEncoding = fv.GetEncoding();
-			if (iAltEncoding >= CPI_FIRST && iAltEncoding != iEncoding
-				&& !((uFlags & NCP_UTF8) && (mEncoding[iAltEncoding].uFlags & NCP_UTF8))) {
-				LPCWSTR altLabel = Encoding_GetLabel(iAltEncoding);
-				LPCWSTR wchLabel = Encoding_GetLabel(iEncoding);
-				InfoBoxWarn(MB_OK, L"MsgEncodingMismatch", IDS_ENCODINGMISMATCH, altLabel, wchLabel);
-			}
-		}
-#endif
 
 		if (uFlags & (NCP_UTF8 | NCP_DEFAULT)) {
 			// no encoding conversion for UTF-8 or ANSI
@@ -1513,27 +1474,6 @@ char *EditMapTextCase(int menu, const char *pszText, size_t &iSelCount, UINT cpE
 	case IDM_EDIT_MAP_TRADITIONAL_CHINESE:
 		flags = LCMAP_TRADITIONAL_CHINESE;
 		pGuid = &ELS_GUID_TRANSLITERATION_HANS_TO_HANT;
-		break;
-	case IDM_EDIT_MAP_HIRAGANA:
-		flags = LCMAP_HIRAGANA;
-		break;
-	case IDM_EDIT_MAP_KATAKANA:
-		flags = LCMAP_KATAKANA;
-		break;
-	case IDM_EDIT_MAP_MALAYALAM_LATIN:
-		pGuid = &ELS_GUID_TRANSLITERATION_MALAYALAM_TO_LATIN;
-		break;
-	case IDM_EDIT_MAP_DEVANAGARI_LATIN:
-		pGuid = &ELS_GUID_TRANSLITERATION_DEVANAGARI_TO_LATIN;
-		break;
-	case IDM_EDIT_MAP_CYRILLIC_LATIN:
-		pGuid = &ELS_GUID_TRANSLITERATION_CYRILLIC_TO_LATIN;
-		break;
-	case IDM_EDIT_MAP_BENGALI_LATIN:
-		pGuid = &ELS_GUID_TRANSLITERATION_BENGALI_TO_LATIN;
-		break;
-	case IDM_EDIT_MAP_HANGUL_DECOMPOSITION:
-		pGuid = &WIN10_ELS_GUID_TRANSLITERATION_HANGUL_DECOMPOSITION;
 		break;
 	case IDM_EDIT_INVERTCASE:
 	default:
@@ -2042,114 +1982,6 @@ void EditShowHex() noexcept {
 	SciCall_InsertText(iSelEnd, pszOut);
 	SciCall_SetSel(iSelEnd, iSelEnd + (t - pszOut));
 	NP2HeapFree(pszText);
-}
-
-void EditShowCharacterInfo() noexcept {
-	const Sci_Position position = SciCall_GetSelectionStart();
-	unsigned character = SciCall_GetCharacterAt(position);
-	char bytes[4]{};
-	WCHAR wchBuf[256];
-	memset(wchBuf, 0, sizeof(int));
-	unsigned count = 1;
-	if (character <= 0x7f) {
-		bytes[0] = static_cast<char>(character);
-		wchBuf[0] = static_cast<wchar_t>(character);
-	} else {
-		const UINT cpEdit = SciCall_GetCodePage();
-		if (cpEdit == SC_CP_UTF8) {
-			if (character < SUPPLEMENTAL_PLANE_FIRST) {
-				wchBuf[0] = static_cast<wchar_t>(character);
-			} else {
-				count = 2;
-				wchBuf[0] = static_cast<WCHAR>(((character - SUPPLEMENTAL_PLANE_FIRST) >> 10) + SURROGATE_LEAD_FIRST);
-				wchBuf[1] = (character & 0x3ff) + SURROGATE_TRAIL_FIRST;
-			}
-		} else {
-			if (character <= 0xff) {
-				bytes[0] = static_cast<char>(character);
-			} else {
-				count = 2;
-				const uint16_t dbcs = bswap16(static_cast<uint16_t>(character));
-				memcpy(bytes, &dbcs, 2);
-			}
-			count = MultiByteToWideChar(cpEdit, 0, bytes, count, wchBuf, COUNTOF(wchBuf));
-			if (IS_SURROGATE_PAIR(wchBuf[0], wchBuf[1])) {
-				character = UTF16_TO_UTF32(wchBuf[0], wchBuf[1]);
-			} else {
-				character = wchBuf[0];
-			}
-		}
-		count = WideCharToMultiByte(CP_UTF8, 0, wchBuf, count, bytes, COUNTOF(bytes), nullptr, nullptr);
-	}
-
-	char buffer[256];
-	unsigned length = 0;
-	memset(buffer, 0, sizeof(int));
-	length = sprintf(buffer, "Unicode: U+%0*X\n", ((character < SUPPLEMENTAL_PLANE_FIRST) ? 4 : 6), character);
-	StrCpyEx(buffer + length, "UTF-16:");
-	length += CSTRLEN("UTF-16:");
-	length += sprintf(buffer + length, " %04X", wchBuf[0]);
-	if (character >= SUPPLEMENTAL_PLANE_FIRST) {
-		length += sprintf(buffer + length, " %04X", wchBuf[1]);
-	}
-	StrCpyEx(buffer + length, "\nUTF-8:");
-	length += CSTRLEN("\nUTF-8:");
-	for (unsigned i = 0; i < count; i++) {
-		const uint8_t ch = bytes[i];
-		buffer[length] = ' ';
-		buffer[length + 1] = "0123456789ABCDEF"[ch >> 4];
-		buffer[length + 2] = "0123456789ABCDEF"[ch & 15];
-		length += 3;
-	}
-	length += sprintf(buffer + length, "\nHTML: &#%u;", character);
-
-// see icu.h / uchar.h, https://learn.microsoft.com/en-us/windows/win32/intl/international-components-for-unicode--icu-
-using u_charNameSig = int32_t (__cdecl *)(uint32_t code, int nameChoice, char *buffer, int32_t bufferLength, int *pErrorCode) noexcept;
-using u_getIntPropertyValueSig = int32_t (__cdecl *)(uint32_t code, int which) noexcept;
-using u_getPropertyValueNameSig = const char * (__cdecl *)(int property, int32_t value, int nameChoice) noexcept;
-	constexpr int U_EXTENDED_CHAR_NAME = 2;
-	constexpr int U_SHORT_PROPERTY_NAME = 0;
-	constexpr int U_LONG_PROPERTY_NAME = 1;
-	constexpr int UCHAR_GENERAL_CATEGORY = 0x1005;
-
-	static uint8_t triedLoadingICU = 0;
-	static u_charNameSig pfn_charName;
-	static u_getIntPropertyValueSig pfn_getIntPropertyValue;
-	static u_getPropertyValueNameSig pfn_getPropertyValueName;
-	if (triedLoadingICU == 0) {
-		triedLoadingICU = 1;
-		HMODULE hDLL = LoadLibraryExW(L"icu.dll", nullptr, kSystemLibraryLoadFlags); // Windows 10 1903
-		// if (hDLL == nullptr) { // Windows 10 1703, legacy outdated
-		// 	hDLL = LoadLibraryExW(L"icuuc.dll", nullptr, kSystemLibraryLoadFlags);
-		// }
-		if (hDLL != nullptr) {
-			pfn_charName = DLLFunction<u_charNameSig>(hDLL, "u_charName");
-			pfn_getIntPropertyValue = DLLFunction<u_getIntPropertyValueSig>(hDLL, "u_getIntPropertyValue");
-			pfn_getPropertyValueName = DLLFunction<u_getPropertyValueNameSig>(hDLL, "u_getPropertyValueName");
-			if (pfn_charName == nullptr || pfn_getIntPropertyValue == nullptr || pfn_getPropertyValueName == nullptr) {
-				FreeLibrary(hDLL);
-			} else {
-				hICUDLL = hDLL;
-				triedLoadingICU = 2;
-			}
-		}
-	}
-	if (triedLoadingICU == 2) {
-		StrCpyEx(buffer + length, "\nName: ");
-		length += CSTRLEN("\nName: ");
-		int value = 0;
-		length += pfn_charName(character, U_EXTENDED_CHAR_NAME, buffer + length, COUNTOF(buffer) - length, &value);
-		value = pfn_getIntPropertyValue(character, UCHAR_GENERAL_CATEGORY);
-		const char *shortName = pfn_getPropertyValueName(UCHAR_GENERAL_CATEGORY, value, U_SHORT_PROPERTY_NAME);
-		const char *longName = pfn_getPropertyValueName(UCHAR_GENERAL_CATEGORY, value, U_LONG_PROPERTY_NAME);
-		sprintf(buffer + length, "\nCategory: %s %s", shortName, longName);
-	}
-
-	const WPARAM notifyPos = (static_cast<WPARAM>(position) << 2) | SC_NOTIFICATIONPOSITION_NONE;
-	ShowNotificationA(notifyPos, buffer);
-
-	MultiByteToWideChar(CP_UTF8, 0, buffer, -1, wchBuf, COUNTOF(wchBuf));
-	SetClipData(hwndMain, wchBuf);
 }
 
 void EditBase64Encode(Base64EncodingFlag encodingFlag) noexcept {
@@ -3654,41 +3486,6 @@ void EditStripTrailingBlanks(bool bIgnoreSelection) noexcept {
 		i++;
 		if (i < lineEnd) {
 			SciCall_DeleteRange(i, lineEnd - i);
-		}
-	}
-	SciCall_EndUndoAction();
-}
-
-//=============================================================================
-//
-// EditStripLeadingBlanks()
-//
-void EditStripLeadingBlanks(bool bIgnoreSelection) noexcept {
-	// Check if there is any selection... simply use a regular expression replace!
-	if (!bIgnoreSelection && !SciCall_IsSelectionEmpty()) {
-		if (!SciCall_IsRectangularSelection()) {
-			char szFind[8]{};
-			EditFindReplace efr;
-			memset(&efr, 0, sizeof(efr));
-			StrCpyExNull(szFind, "^[ \t]+");
-			efr.status = FindReplaceStatus_RegexStartOfLine;
-			efr.searchFlags = SCFIND_REGEXP;
-			efr.szFind = szFind;
-			efr.findTextLength = CSTRLEN("^[ \t]+");
-			efr.replaceMessage = SCI_REPLACETARGET;
-			EditReplaceAllInSelection(efr, EditReplaceAllFlag_UndoGroup);
-			return;
-		}
-	}
-
-	// Code from SciTE...
-	SciCall_BeginUndoAction();
-	const Sci_Line maxLines = SciCall_GetLineCount();
-	for (Sci_Line line = 0; line < maxLines; line++) {
-		const Sci_Position lineStart = SciCall_PositionFromLine(line);
-		const Sci_Position lineEnd = SciCall_GetLineIndentPosition(line);
-		if (lineEnd > lineStart) {
-			SciCall_DeleteRange(lineStart, lineEnd - lineStart);
 		}
 	}
 	SciCall_EndUndoAction();
@@ -5801,10 +5598,6 @@ void EditReplaceAll(EditFindReplace &efr) noexcept {
 
 	// Show wait cursor...
 	BeginWaitCursor();
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 
 	Sci_TextToFindFull ttf = { { 0, SciCall_GetLength() }, efr.szFind, efr.findTextLength, { 0, 0 } };
 	Sci_Position iCount = 0;
@@ -5843,10 +5636,6 @@ void EditReplaceAll(EditFindReplace &efr) noexcept {
 		}
 	}
 
-#if 0
-	watch.Stop();
-	watch.ShowLog("EditReplaceAll() time");
-#endif
 	if (iCount) {
 		SciCall_EndBatchUpdate();
 		EditEnsureSelectionVisible();
@@ -6762,13 +6551,8 @@ void EditInsertTagDlg(HWND hwnd) noexcept {
 static inline int GetDaylightSavingTimeFlag() noexcept {
 	// https://en.cppreference.com/w/c/chrono/tm
 	// https://learn.microsoft.com/en-us/windows/win32/api/timezoneapi/nf-timezoneapi-gettimezoneinformation
-#if 0//_WIN32_WINNT >= _WIN32_WINNT_VISTA
-	DYNAMIC_TIME_ZONE_INFORMATION info;
-	return GetDynamicTimeZoneInformation(&info) - 1;
-#else
 	TIME_ZONE_INFORMATION info;
 	return GetTimeZoneInformation(&info) - 1;
-#endif
 }
 
 void EditInsertDateTime(bool bShort) noexcept {
@@ -7806,108 +7590,6 @@ bool FileVars_ParseStr(LPCSTR pszData, LPCSTR pszName, char *pszValue, int cchVa
 	return false;
 }
 
-#if 0
-//=============================================================================
-//
-// SciInitThemes()
-//
-static WNDPROC pfnSciWndProc = nullptr;
-
-static LRESULT CALLBACK SciThemedWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept;
-
-void SciInitThemes(HWND hwnd) noexcept {
-	pfnSciWndProc = AsPointer<WNDPROC>(SetWindowLongPtr(hwnd, GWLP_WNDPROC, AsInteger<LONG_PTR>(SciThemedWndProc)));
-}
-
-//=============================================================================
-//
-// SciThemedWndProc()
-//
-LRESULT CALLBACK SciThemedWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
-	static RECT rcContent;
-
-	switch (umsg) {
-	case WM_NCCALCSIZE:
-		if (wParam) {
-			const LRESULT lresult = CallWindowProc(pfnSciWndProc, hwnd, WM_NCCALCSIZE, wParam, lParam);
-			if (IsAppThemed()) {
-				HTHEME hTheme = OpenThemeData(hwnd, L"edit");
-				if (hTheme) {
-					NCCALCSIZE_PARAMS *csp = AsPointer<NCCALCSIZE_PARAMS *>(lParam);
-					RECT rcClient;
-					const HRESULT hr = GetThemeBackgroundContentRect(hTheme, nullptr, EP_EDITTEXT, ETS_NORMAL, &csp->rgrc[0], &rcClient);
-					const bool bSuccess = hr == S_OK;
-					if (bSuccess) {
-						InflateRect(&rcClient, -1, -1);
-
-						rcContent.left = rcClient.left - csp->rgrc[0].left;
-						rcContent.top = rcClient.top - csp->rgrc[0].top;
-						rcContent.right = csp->rgrc[0].right - rcClient.right;
-						rcContent.bottom = csp->rgrc[0].bottom - rcClient.bottom;
-
-						CopyRect(&csp->rgrc[0], &rcClient);
-					}
-					CloseThemeData(hTheme);
-
-					if (bSuccess) {
-						return WVR_REDRAW;
-					}
-				}
-			}
-			return lresult;
-		}
-		break;
-
-	case WM_NCPAINT: {
-		const LRESULT lresult = CallWindowProc(pfnSciWndProc, hwnd, WM_NCPAINT, wParam, lParam);
-		if (IsAppThemed()) {
-			HTHEME hTheme = OpenThemeData(hwnd, L"edit");
-			if (hTheme) {
-				HDC hdc = GetWindowDC(hwnd);
-
-				RECT rcBorder;
-				GetWindowRect(hwnd, &rcBorder);
-				OffsetRect(&rcBorder, -rcBorder.left, -rcBorder.top);
-
-				RECT rcClient;
-				CopyRect(&rcClient, &rcBorder);
-				rcClient.left += rcContent.left;
-				rcClient.top += rcContent.top;
-				rcClient.right -= rcContent.right;
-				rcClient.bottom -= rcContent.bottom;
-
-				ExcludeClipRect(hdc, rcClient.left, rcClient.top, rcClient.right, rcClient.bottom);
-
-				if (IsThemeBackgroundPartiallyTransparent(hTheme, EP_EDITTEXT, ETS_NORMAL)) {
-					DrawThemeParentBackground(hwnd, hdc, &rcBorder);
-				}
-
-				int nState;
-				if (!IsWindowEnabled(hwnd)) {
-					nState = ETS_DISABLED;
-				} else if (GetFocus() == hwnd) {
-					nState = ETS_FOCUSED;
-				} else if (SciCall_GetReadOnly()) {
-					nState = ETS_READONLY;
-				} else {
-					nState = ETS_NORMAL;
-				}
-
-				DrawThemeBackground(hTheme, hdc, EP_EDITTEXT, nState, &rcBorder, nullptr);
-				CloseThemeData(hTheme);
-
-				ReleaseDC(hwnd, hdc);
-				return 0;
-			}
-		}
-		return lresult;
-	}
-	}
-
-	return CallWindowProc(pfnSciWndProc, hwnd, umsg, wParam, lParam);
-}
-
-#endif
 
 
 //==============================================================================
@@ -7996,15 +7678,7 @@ void FoldExpandRange(Sci_Line lineStart, Sci_Line lineEnd) noexcept {
 void FoldToggleAll(FOLD_ACTION action) noexcept {
 	//SciCall_ColouriseAll();
 	SendMessage(hwndEdit, WM_SETREDRAW, FALSE, 0);
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 	SciCall_FoldAll(static_cast<int>(action) | SC_FOLDACTION_CONTRACT_EVERY_LEVEL);
-#if 0
-	watch.Stop();
-	watch.ShowLog(__func__);
-#endif
 	FinishBatchFold();
 }
 
@@ -8014,10 +7688,6 @@ void FoldToggleLevel(int lev, FOLD_ACTION action) noexcept {
 	Sci_Line line = 0;
 
 	SendMessage(hwndEdit, WM_SETREDRAW, FALSE, 0);
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 	if (pLexCurrent->lexerAttr & LexerAttr_IndentBasedFolding) {
 		FoldLevelStack levelStack{};
 		++lev;
@@ -8048,10 +7718,6 @@ void FoldToggleLevel(int lev, FOLD_ACTION action) noexcept {
 		}
 	}
 
-#if 0
-	watch.Stop();
-	watch.ShowLog(__func__);
-#endif
 	FinishBatchFold();
 }
 
@@ -8108,10 +7774,6 @@ void FoldToggleDefault(FOLD_ACTION action) noexcept {
 	Sci_Line line = 0;
 
 	SendMessage(hwndEdit, WM_SETREDRAW, FALSE, 0);
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 	if (pLexCurrent->lexerAttr & LexerAttr_IndentBasedFolding) {
 		FoldLevelStack levelStack{};
 		while (line < lineCount) {
@@ -8146,10 +7808,6 @@ void FoldToggleDefault(FOLD_ACTION action) noexcept {
 		}
 	}
 
-#if 0
-	watch.Stop();
-	watch.ShowLog(__func__);
-#endif
 	FinishBatchFold();
 }
 

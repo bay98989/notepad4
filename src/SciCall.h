@@ -142,10 +142,6 @@ inline int SciCall_GetCharacterAndWidth(Sci_Position position, Sci_Position *wid
 	return static_cast<int>(SciCall(SCI_GETCHARACTERANDWIDTH, position, AsInteger<LPARAM>(width)));
 }
 
-inline int SciCall_GetCharacterAt(Sci_Position position) noexcept {
-	return static_cast<int>(SciCall(SCI_GETCHARACTERANDWIDTH, position, 0));
-}
-
 inline CharacterClass SciCall_GetCharacterClass(UINT character) noexcept {
 	return static_cast<CharacterClass>(SciCall(SCI_GETCHARACTERCLASS, character, 0));
 }
@@ -172,16 +168,8 @@ inline void SciCall_TargetWholeDocument() noexcept {
 	SciCall(SCI_TARGETWHOLEDOCUMENT, 0, 0);
 }
 
-inline Sci_Position SciCall_SearchInTarget(Sci_Position length, const char *text) noexcept {
-	return SciCall(SCI_SEARCHINTARGET, length, AsInteger<LPARAM>(text));
-}
-
 inline Sci_Position SciCall_ReplaceTarget(Sci_Position length, const char *text) noexcept {
 	return SciCall(SCI_REPLACETARGET, length, AsInteger<LPARAM>(text));
-}
-
-inline Sci_Position SciCall_ReplaceTargetRE(Sci_Position length, const char *text) noexcept {
-	return SciCall(SCI_REPLACETARGETRE, length, AsInteger<LPARAM>(text));
 }
 
 inline Sci_Position SciCall_FindTextFull(UINT searchFlags, Sci_TextToFindFull *ft) noexcept {
@@ -218,10 +206,6 @@ inline void SciCall_Clear() noexcept {
 
 inline bool SciCall_CanPaste() noexcept {
 	return static_cast<bool>(SciCall(SCI_CANPASTE, 0, 0));
-}
-
-inline void SciCall_CopyAllowLine() noexcept {
-	SciCall(SCI_COPYALLOWLINE, 0, 0);
 }
 
 inline void SciCall_CopyRange(Sci_Position start, Sci_Position end) noexcept {
@@ -328,16 +312,8 @@ inline Sci_Position SciCall_GetAnchor() noexcept {
 	return SciCall(SCI_GETANCHOR, 0, 0);
 }
 
-inline void SciCall_SetSelectionStart(Sci_Position anchor) noexcept {
-	SciCall(SCI_SETSELECTIONSTART, anchor, 0);
-}
-
 inline Sci_Position SciCall_GetSelectionStart() noexcept {
 	return SciCall(SCI_GETSELECTIONSTART, 0, 0);
-}
-
-inline void SciCall_SetSelectionEnd(Sci_Position caret) noexcept {
-	SciCall(SCI_SETSELECTIONEND, caret, 0);
 }
 
 inline Sci_Position SciCall_GetSelectionEnd() noexcept {
@@ -386,10 +362,6 @@ inline void SciCall_SetSelectionMode(int selectionMode) noexcept {
 
 inline int SciCall_GetSelectionMode() noexcept {
 	return static_cast<int>(SciCall(SCI_GETSELECTIONMODE, 0, 0));
-}
-
-inline Sci_Position SciCall_GetLineSelStartPosition(Sci_Line line) noexcept {
-	return SciCall(SCI_GETLINESELSTARTPOSITION, line, 0);
 }
 
 inline Sci_Position SciCall_GetLineSelEndPosition(Sci_Line line) noexcept {
@@ -480,14 +452,6 @@ inline void SciCall_SetMultiPaste(int multiPaste) noexcept {
 
 inline void SciCall_SetVirtualSpaceOptions(int virtualSpaceOptions) noexcept {
 	SciCall(SCI_SETVIRTUALSPACEOPTIONS, virtualSpaceOptions, 0);
-}
-
-inline size_t SciCall_GetSelectionCount() noexcept {
-	return SciCall(SCI_GETSELECTIONS, 0, 0);
-}
-
-inline bool SciCall_IsMultipleSelection() noexcept {
-	return SciCall(SCI_GETSELECTIONS, 0, 0) > 1;
 }
 
 inline bool SciCall_IsSelectionEmpty() noexcept {
@@ -790,10 +754,6 @@ inline void SciCall_SetElementColor(int element, COLORREF color) noexcept {
 	SciCall(SCI_SETELEMENTCOLOUR, element, color);
 }
 
-inline COLORREF SciCall_GetElementColour(int element) noexcept {
-	return static_cast<COLORREF>(SciCall(SCI_GETELEMENTCOLOUR, element, 0));
-}
-
 inline void SciCall_ResetElementColor(int element) noexcept {
 	SciCall(SCI_RESETELEMENTCOLOUR, element, 0);
 }
@@ -860,10 +820,6 @@ inline void SciCall_SetMarginType(int margin, int marginType) noexcept {
 
 inline void SciCall_SetMarginWidth(int margin, int pixelWidth) noexcept {
 	SciCall(SCI_SETMARGINWIDTHN, margin, pixelWidth);
-}
-
-inline int SciCall_GetMarginWidth(int margin) noexcept {
-	return static_cast<int>(SciCall(SCI_GETMARGINWIDTHN, margin, 0));
 }
 
 inline void SciCall_SetMarginMask(int margin, int mask) noexcept {
@@ -975,10 +931,6 @@ inline void SciCall_SetTabMinimumWidth(int pixels) noexcept {
 
 inline void SciCall_SetUseTabs(bool useTabs) noexcept {
 	SciCall(SCI_SETUSETABS, useTabs, 0);
-}
-
-inline bool SciCall_GetUseTabs() noexcept {
-	return static_cast<bool>(SciCall(SCI_GETUSETABS, 0, 0));
 }
 
 inline void SciCall_SetIndent(int indentSize) noexcept {
@@ -1101,10 +1053,6 @@ inline void SciCall_IndicSetOutlineAlpha(int indicator, int alpha) noexcept {
 	SciCall(SCI_INDICSETOUTLINEALPHA, indicator, alpha);
 }
 
-inline void SciCall_IndicSetStrokeWidth(int indicator, int hundredths) noexcept {
-	SciCall(SCI_INDICSETSTROKEWIDTH, indicator, hundredths);
-}
-
 inline void SciCall_SetIndicatorCurrent(int indicator) noexcept {
 	SciCall(SCI_SETINDICATORCURRENT, indicator, 0);
 }
@@ -1209,12 +1157,6 @@ inline void SciCall_ShowNotification(WPARAM notifyPos, const char *definition) n
 	SciCall(SCI_SHOWNOTIFICATION, notifyPos, AsInteger<LPARAM>(definition));
 }
 
-// Keyboard commands
-
-inline void SciCall_VCHome() noexcept {
-	SciCall(SCI_VCHOME, 0, 0);
-}
-
 inline void SciCall_DocumentStart() noexcept {
 	SciCall(SCI_DOCUMENTSTART, 0, 0);
 }
@@ -1261,14 +1203,6 @@ inline void SciCall_LineTranspose() noexcept {
 
 inline void SciCall_LineDuplicate() noexcept {
 	SciCall(SCI_LINEDUPLICATE, 0, 0);
-}
-
-inline void SciCall_LowerCase() noexcept {
-	SciCall(SCI_LOWERCASE, 0, 0);
-}
-
-inline void SciCall_UpperCase() noexcept {
-	SciCall(SCI_UPPERCASE, 0, 0);
 }
 
 inline void SciCall_CustomCaseMapping(int menu) noexcept {
@@ -1399,10 +1333,6 @@ inline void SciCall_FoldAll(int action) noexcept {
 	SciCall(SCI_FOLDALL, action, 0);
 }
 
-inline void SciCall_ToggleFoldShowText(Sci_Line line, const char *text) noexcept {
-	SciCall(SCI_TOGGLEFOLDSHOWTEXT, line, AsInteger<LPARAM>(text));
-}
-
 inline void SciCall_SetDefaultFoldDisplayText(const char *text) noexcept {
 	SciCall(SCI_SETDEFAULTFOLDDISPLAYTEXT, 0, AsInteger<LPARAM>(text));
 }
@@ -1443,10 +1373,6 @@ inline void SciCall_SetWrapVisualFlagsLocation(int wrapVisualFlagsLocation) noex
 
 inline void SciCall_SetWrapIndentMode(int wrapIndentMode) noexcept {
 	SciCall(SCI_SETWRAPINDENTMODE, wrapIndentMode, 0);
-}
-
-inline int SciCall_GetWrapIndentMode() noexcept {
-	return static_cast<int>(SciCall(SCI_GETWRAPINDENTMODE, 0, 0));
 }
 
 inline void SciCall_SetWrapStartIndent(int indent) noexcept {

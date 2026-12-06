@@ -404,9 +404,6 @@ static CachedStatusItem cachedStatusItem;
 #define DisableDelayedStatusBarRedraw()		cachedStatusItem.updateMask |= (1 << StatusItem_ItemCount)
 
 HINSTANCE	g_hInstance;
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-HINSTANCE	g_exeInstance;
-#endif
 HANDLE		g_hDefaultHeap;
 HANDLE		g_hScintilla;
 #if _WIN32_WINNT < _WIN32_WINNT_WIN8
@@ -419,11 +416,6 @@ UINT		g_uCurrentDPI = USER_DEFAULT_SCREEN_DPI;
 UINT		g_uSystemDPI = USER_DEFAULT_SCREEN_DPI;
 WCHAR 		g_wchAppUserModelID[64] = L"";
 static WCHAR g_wchWorkingDirectory[MAX_PATH] = L"";
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-static HMODULE hResDLL;
-LANGID uiLanguage;
-static UINT languageMenu;
-#endif
 
 static void RefreshFunctionListPanel() noexcept;
 
@@ -533,11 +525,6 @@ static void CleanUpResources(bool initialized) noexcept {
 	if (initialized) {
 		UnregisterClass(wchWndClass, g_hInstance);
 	}
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	if (hResDLL) {
-		FreeLibrary(hResDLL);
-	}
-#endif
 	OleUninitialize();
 }
 
@@ -568,28 +555,6 @@ static LONG WINAPI TopLevelHandler(EXCEPTION_POINTERS *ep) {
 	// printf("unhandled exception: 0x%08X\n", static_cast<unsigned>(ep->ExceptionRecord->ExceptionCode));
 	AcquireSRWLockExclusive(&srwTopLevelHandlerLock);
 	AutoSave_DoWork(FileSaveFlag_SaveAs);
-#if 0
-	using MiniDumpWriteDumpSig = BOOL (WINAPI *)(HANDLE hProcess, DWORD ProcessId, HANDLE hFile, MINIDUMP_TYPE DumpType,
-	LPVOID ExceptionParam, LPVOID UserStreamParam, LPVOID CallbackParam) noexcept;
-	if (HMODULE hDLL = LoadLibraryExW(L"dbghelp.dll", nullptr, kSystemLibraryLoadFlags)) {
-		if (auto fnMiniDumpWriteDump = DLLFunction<MiniDumpWriteDumpSig>(hDLL, "MiniDumpWriteDump")) {
-			WCHAR tchPath[64];
-			const UINT pid = GetCurrentProcessId();
-			const UINT tid = GetCurrentThreadId();
-			wsprintf(tchPath, L"%s %u %u.dmp", WC_NOTEPAD4, pid, tid);
-			HANDLE hFile = CreateFile(tchPath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-				nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-			if (hFile != INVALID_HANDLE_VALUE) {
-				MINIDUMP_EXCEPTION_INFORMATION dumpInfo;
-				dumpInfo.ThreadId = tid;
-				dumpInfo.ExceptionPointers = ep;
-				dumpInfo.ClientPointers = FALSE;
-				fnMiniDumpWriteDump(GetCurrentProcess(), pid, hFile, MiniDumpNormal, &dumpInfo, nullptr, nullptr);
-				CloseHandle(hFile);
-			}
-		}
-	}
-#endif
 	ReleaseSRWLockExclusive(&srwTopLevelHandlerLock);
 	return lpTopLevelExceptionFilter(ep);// C++ runtime unhandled exception filter
 }
@@ -613,23 +578,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	}
 #endif
 
-#if 0 // used for Clang UBSan or printing debug message on console.
-	if (AttachConsole(ATTACH_PARENT_PROCESS)) {
-		SetConsoleCtrlHandler(ConsoleHandlerRoutine, TRUE);
-		freopen("CONOUT$", "w", stdout);
-		freopen("CONOUT$", "w", stderr);
-		fprintf(stdout, "\n%s:%d %s\n", __FILE__, __LINE__, __FUNCTION__);
-	}
-#endif
-#if 0 && defined(__clang__)
-	SetEnvironmentVariable(L"UBSAN_OPTIONS", L"log_path=" WC_NOTEPAD4 L"-UBSan.log");
-#endif
 
 	// Set global variable g_hInstance
 	g_hInstance = hInstance;
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	g_exeInstance = hInstance;
-#endif
 #if _WIN32_WINNT < _WIN32_WINNT_WIN8
 	// Set the Windows version global variable
 	OSVERSIONINFOW version;
@@ -675,18 +626,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 	// Command Line Help Dialog
 	if (flagDisplayHelp) {
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-		hResDLL = LoadLocalizedResourceDLL(uiLanguage, WC_NOTEPAD4 L".dll");
-		if (hResDLL) {
-			g_hInstance = hResDLL;
-		}
-#endif
 		DisplayCmdLineHelp(nullptr);
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-		if (hResDLL) {
-			FreeLibrary(hResDLL);
-		}
-#endif
 		return 0;
 	}
 
@@ -723,12 +663,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 	msgTaskbarCreated = RegisterWindowMessage(L"TaskbarCreated");
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	hResDLL = LoadLocalizedResourceDLL(uiLanguage, WC_NOTEPAD4 L".dll");
-	if (hResDLL) {
-		g_hInstance = hInstance = hResDLL;
-	}
-#endif
 
 	// we need DPI-related functions before create Scintilla window.
 #if _WIN32_WINNT >= _WIN32_WINNT_WIN10
@@ -835,10 +769,6 @@ static void HandleMatchText(MatchTextFlag flag, LPCWSTR lpszText, BOOL jumpTo) n
 //
 //
 void InitInstance(HINSTANCE hInstance, int nCmdShow) {
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 	const bool defaultPos = (wi.x == CW_USEDEFAULT || wi.y == CW_USEDEFAULT || wi.cx == CW_USEDEFAULT || wi.cy == CW_USEDEFAULT);
 	RECT rc = { wi.x, wi.y, (defaultPos ? CW_USEDEFAULT : (wi.x + wi.cx)), (defaultPos ? CW_USEDEFAULT : (wi.y + wi.cy)) };
 
@@ -1096,10 +1026,6 @@ void InitInstance(HINSTANCE hInstance, int nCmdShow) {
 		PostMessage(hwnd, WM_COMMAND, MAKEWPARAM(IDM_FILE_PRINT, 1), notepadAction);
 	}
 
-#if 0
-	watch.Stop();
-	watch.ShowLog("InitInstance() time");
-#endif
 }
 
 static inline void NP2MinimizeWind(HWND hwnd) noexcept {
@@ -1171,14 +1097,6 @@ void MsgDropFiles(HWND hwnd, UINT umsg, WPARAM wParam) {
 	DragFinish(hDrop);
 }
 
-#if NP2_ENABLE_DOT_LOG_FEATURE
-static inline bool IsFileStartsWithDotLog() noexcept {
-	char tch[5] = "";
-	const Sci_Position len = SciCall_GetText(COUNTOF(tch) - 1, tch);
-	// upper case
-	return len == 4 && StrEqualEx(tch, ".LOG");
-}
-#endif
 
 static void SaveAllSettings(bool destroy) noexcept {
 	SaveSettings(false);
@@ -1767,18 +1685,6 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 		}
 		break;
 
-#if 0
-	case WM_KEYDOWN: {
-		//printf("%s:%d WM_KEYDOWN %u\n", __func__, __LINE__, (UINT)wParam);
-		MSG msg;
-		memset(&msg, 0, sizeof(msg));
-		msg.hwnd = hwnd;
-		msg.message = WM_KEYDOWN;
-		msg.wParam = wParam;
-		msg.lParam = lParam;
-		return TranslateAccelerator(hwnd, hAccMain, &msg);
-	}
-#endif
 
 	case WM_CHAR: {
 		// handle control characters generated by Ctrl + letters
@@ -2151,12 +2057,6 @@ LRESULT MsgCreate(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		nullptr);
 
 	// Drag & Drop
-#if 0//_WIN32_WINNT >= _WIN32_WINNT_WIN7
-	// enable drop file onto non-client area for elevated Notepad4
-	ChangeWindowMessageFilterEx(hwnd, WM_DROPFILES, MSGFLT_ADD, nullptr);
-	ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ADD, nullptr);
-	ChangeWindowMessageFilterEx(hwnd, 0x0049 /*WM_COPYGLOBALDATA*/, MSGFLT_ADD, nullptr);
-#endif
 
 	// File MRU
 	const int flags = MRUFlags_FilePath | (static_cast<int>(flagRelativeFileMRU) * MRUFlags_RelativePath) | (static_cast<int>(flagPortableMyDocs) * MRUFlags_PortableMyDocs);
@@ -2329,7 +2229,7 @@ static void Toolbar_PrepareRunToolIcons() noexcept {
 
 		// 按钮表里的图标槽位（自定义工具栏、ToolbarButtons 配置串都从这里取）
 		for (size_t k = 1; k < COUNTOF(tbbMainWnd); k++) {
-			if (tbbMainWnd[k].idCommand == RunToolCommandFromIndex(i)) {
+			if (static_cast<UINT>(tbbMainWnd[k].idCommand) == RunToolCommandFromIndex(i)) {
 				tbbMainWnd[k].iBitmap = g_runToolImageIndex[i];
 				break;
 			}
@@ -2415,33 +2315,6 @@ void CreateBars(HWND hwnd, HINSTANCE hInstance) noexcept {
 	}
 	DeleteObject(hbmp);
 
-#if NP2_ENABLE_CUSTOMIZE_TOOLBAR_LABELS
-	// Load toolbar labels
-	IniSectionParser section;
-	constexpr DWORD cchIniSection = MAX_INI_SECTION_SIZE_TOOLBAR_LABELS;
-
-	WCHAR * const pIniSectionBuf = section.Init(COUNTOF(tbbMainWnd), cchIniSection);
-	LoadIniSection(INI_SECTION_NAME_TOOLBAR_LABELS, pIniSectionBuf, cchIniSection);
-	section.ParseArray(pIniSectionBuf, FALSE);
-
-	for (UINT i = 0; i < section.count; i++) {
-		const IniKeyValueNode &node = section.nodeList[i];
-		const UINT n = static_cast<UINT>(wcstol(node.key, nullptr, 10));
-		if (n == 0 || n >= COUNTOF(tbbMainWnd)) {
-			continue;
-		}
-
-		LPCWSTR tchDesc = node.value;
-		if (StrNotEmpty(tchDesc)) {
-			tbbMainWnd[n].iString = SendMessage(hwndToolbar, TB_ADDSTRING, 0, AsInteger<LPARAM>(tchDesc));
-			tbbMainWnd[n].fsStyle |= BTNS_AUTOSIZE | BTNS_SHOWTEXT;
-		} else {
-			tbbMainWnd[n].fsStyle &= ~(BTNS_AUTOSIZE | BTNS_SHOWTEXT);
-		}
-	}
-
-	section.Free();
-#endif // NP2_ENABLE_CUSTOMIZE_TOOLBAR_LABELS
 
 	SendMessage(hwndToolbar, TB_SETEXTENDEDSTYLE, 0,
 				SendMessage(hwndToolbar, TB_GETEXTENDEDSTYLE, 0, 0) | TBSTYLE_EX_MIXEDBUTTONS | TBSTYLE_EX_DRAWDDARROWS);
@@ -2691,137 +2564,12 @@ void UpdateStatusBarCache(int item) noexcept {
 	}
 }
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-void ValidateUILangauge() noexcept {
-	const LANGID subLang = SUBLANGID(uiLanguage);
-	switch (PRIMARYLANGID(uiLanguage)) {
-	case LANG_ENGLISH:
-		languageMenu = IDM_LANG_ENGLISH_US;
-		break;
-	case LANG_CHINESE:
-		languageMenu = IsChineseTraditionalSubLang(subLang)? IDM_LANG_CHINESE_TRADITIONAL : IDM_LANG_CHINESE_SIMPLIFIED;
-		break;
-	case LANG_FRENCH:
-		languageMenu = IDM_LANG_FRENCH_FRANCE;
-		break;
-	case LANG_GERMAN:
-		languageMenu = IDM_LANG_GERMAN;
-		break;
-	case LANG_ITALIAN:
-		languageMenu = IDM_LANG_ITALIAN;
-		break;
-	case LANG_JAPANESE:
-		languageMenu = IDM_LANG_JAPANESE;
-		break;
-	case LANG_KOREAN:
-		languageMenu = IDM_LANG_KOREAN;
-		break;
-	case LANG_POLISH:
-		languageMenu = IDM_LANG_POLISH;
-		break;
-	case LANG_PORTUGUESE:
-		languageMenu = IDM_LANG_PORTUGUESE_BRAZIL;
-		break;
-	case LANG_RUSSIAN:
-		languageMenu = IDM_LANG_RUSSIAN;
-		break;
-	case LANG_SLOVENIAN:
-		languageMenu = IDM_LANG_SLOVENIAN;
-		break;
-	case LANG_NEUTRAL:
-	default:
-		languageMenu = IDM_LANG_USER_DEFAULT;
-		uiLanguage = LANG_USER_DEFAULT;
-		break;
-	}
-}
-
-void SetUILanguage(int menu) noexcept {
-	LANGID lang = uiLanguage;
-	switch (menu) {
-	case IDM_LANG_USER_DEFAULT:
-		lang = LANG_USER_DEFAULT;
-		break;
-	case IDM_LANG_ENGLISH_US:
-		lang = MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
-		break;
-	case IDM_LANG_CHINESE_SIMPLIFIED:
-		lang = MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED);
-		break;
-	case IDM_LANG_CHINESE_TRADITIONAL:
-		lang = MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL);
-		break;
-	case IDM_LANG_FRENCH_FRANCE:
-		lang = MAKELANGID(LANG_FRENCH, SUBLANG_FRENCH);
-		break;
-	case IDM_LANG_GERMAN:
-		lang = MAKELANGID(LANG_GERMAN, SUBLANG_GERMAN);
-		break;
-	case IDM_LANG_ITALIAN:
-		lang = MAKELANGID(LANG_ITALIAN, SUBLANG_ITALIAN);
-		break;
-	case IDM_LANG_JAPANESE:
-		lang = MAKELANGID(LANG_JAPANESE, SUBLANG_DEFAULT);
-		break;
-	case IDM_LANG_KOREAN:
-		lang = MAKELANGID(LANG_KOREAN, SUBLANG_DEFAULT);
-		break;
-	case IDM_LANG_POLISH:
-		lang = MAKELANGID(LANG_POLISH, SUBLANG_DEFAULT);
-		break;
-	case IDM_LANG_PORTUGUESE_BRAZIL:
-		lang = MAKELANGID(LANG_PORTUGUESE, SUBLANG_PORTUGUESE_BRAZILIAN);
-		break;
-	case IDM_LANG_RUSSIAN:
-		lang = MAKELANGID(LANG_RUSSIAN, SUBLANG_DEFAULT);
-		break;
-	case IDM_LANG_SLOVENIAN:
-		lang = MAKELANGID(LANG_SLOVENIAN, SUBLANG_DEFAULT);
-		break;
-	}
-
-	if (uiLanguage == lang) {
-		return;
-	}
-
-	const int result = MsgBoxInfo(MB_YESNOCANCEL, IDS_CHANGE_LANG_RESTART);
-	if (result != IDCANCEL) {
-		languageMenu = menu;
-		uiLanguage = lang;
-		IniSetInt(INI_SECTION_NAME_FLAGS, L"UILanguage", lang);
-		if (result == IDYES) {
-			PostWMCommand(hwndMain, IDM_FILE_RESTART);
-		}
-	}
-}
-#endif
-
-bool IsIMEInNativeMode() noexcept {
-	bool result = false;
-	HIMC himc = ImmGetContext(hwndEdit);
-	if (himc) {
-		if (ImmGetOpenStatus(himc)) {
-			DWORD dwConversion = IME_CMODE_ALPHANUMERIC;
-			DWORD dwSentence = IME_SMODE_NONE;
-			if (ImmGetConversionStatus(himc, &dwConversion, &dwSentence)) {
-				result = dwConversion != IME_CMODE_ALPHANUMERIC;
-			}
-		}
-		ImmReleaseContext(hwndEdit, himc);
-	}
-	return result;
-}
 
 void MsgNotifyZoom() noexcept {
 	const Sci_Line iVisTopLine = SciCall_GetFirstVisibleLine();
 	const Sci_Line iDocTopLine = SciCall_DocLineFromVisible(iVisTopLine);
 	iZoomLevel = SciCall_GetZoom();
 
-#if 0
-	char buf[64];
-	sprintf(buf, "Zoom: %d%%", iZoomLevel);
-	ShowNotificationA(SC_NOTIFICATIONPOSITION_CENTER, buf);
-#endif
 
 	// See https://sourceforge.net/p/scintilla/bugs/2118/
 	// set minimum visual tab width to 1 when font size smaller than 3.5pt.
@@ -2854,13 +2602,9 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_RELOADOEM,
 		CMD_RELOADUTF8,
 		IDM_FILE_ADDTOFAV,
-		IDM_FILE_CREATELINK,
 		IDM_FILE_LAUNCH,
-		IDM_FILE_OPEN_CONTAINING_FOLDER,
 		IDM_FILE_PROPERTIES,
-		IDM_FILE_READONLY_FILE,
 		IDM_FILE_REVERT,
-		IDM_FILE_UPDATE_TIMESTAMP,
 		IDM_RECODE_SELECT,
 	};
 	for (unsigned k = 0; k < COUNTOF(menuRequiresPath); k++) {
@@ -2869,13 +2613,8 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 
 	const bool changed = IsDocumentModified();
 	EnableCmd(hmenu, IDM_FILE_SAVE, changed);
-	EnableCmd(hmenu, IDM_FILE_SAVEORIGINALTIMESTAMP, changed);
 #if defined(_WIN64)
-	DisableCmd(hmenu, IDM_FILE_LARGE_FILE_MODE, bLargeFileMode);
-	DisableCmd(hmenu, IDM_FILE_LARGE_FILE_MODE_RELOAD, bLargeFileMode);
 #endif
-	EnableCmd(hmenu, IDM_FILE_RELAUNCH_ELEVATED, IsVistaAndAbove() && !fIsElevated);
-	CheckCmd(hmenu, IDM_FILE_READONLY_FILE, bReadOnlyFile);
 	CheckCmd(hmenu, IDM_FILE_READONLY_MODE, bReadOnlyMode);
 
 	int i = IDM_ENCODING_ANSI - 1;
@@ -2913,7 +2652,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_OPEN_CONTAINING_FOLDER,
 		CMD_OPEN_PATH_OR_LINK,
 		CMD_TIMESTAMPS,
-		IDM_EDIT_CLEARDOCUMENT,
 		IDM_EDIT_COMPLETEWORD,
 		IDM_EDIT_COPY,
 		IDM_EDIT_COPYALL,
@@ -2940,8 +2678,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		IDM_EDIT_SELECTLINE,
 		IDM_EDIT_SELECTLINE_BLOCK,
 		IDM_EDIT_SELECTWORD,
-		IDM_EDIT_SELTODOCEND,
-		IDM_EDIT_SELTODOCSTART,
 		IDM_EDIT_SELTOMATCHINGBRACE,
 		IDM_EDIT_SELTONEXT,
 		IDM_EDIT_SELTOPREV,
@@ -2963,11 +2699,8 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_ONLINE_SEARCH_WIKI,
 		CMD_CALCULATE_EXPR,
 		CMD_EVALUATE_JS_EXPR,
-		IDM_EDIT_BASE64_DECODE,
 		IDM_EDIT_BASE64_DECODE_AS_HEX,
 		IDM_EDIT_BASE64_ENCODE,
-		IDM_EDIT_BASE64_HTML_EMBEDDED_IMAGE,
-		IDM_EDIT_BASE64_SAFE_ENCODE,
 		IDM_EDIT_CHAR2HEX,
 		IDM_EDIT_COLUMNWRAP,
 		IDM_EDIT_CONVERTLOWERCASE,
@@ -2983,16 +2716,8 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		IDM_EDIT_INVERTCASE,
 		IDM_EDIT_JOINLINES,
 		IDM_EDIT_JOINLINESEX,
-		IDM_EDIT_MAP_BENGALI_LATIN,
-		IDM_EDIT_MAP_CYRILLIC_LATIN,
-		IDM_EDIT_MAP_DEVANAGARI_LATIN,
 		IDM_EDIT_MAP_FULLWIDTH,
 		IDM_EDIT_MAP_HALFWIDTH,
-		IDM_EDIT_MAP_HANGUL_DECOMPOSITION,
-		IDM_EDIT_MAP_HANJA_HANGUL,
-		IDM_EDIT_MAP_HIRAGANA,
-		IDM_EDIT_MAP_KATAKANA,
-		IDM_EDIT_MAP_MALAYALAM_LATIN,
 		IDM_EDIT_MAP_SIMPLIFIED_CHINESE,
 		IDM_EDIT_MAP_TRADITIONAL_CHINESE,
 		IDM_EDIT_NUM2BIN,
@@ -3000,7 +2725,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		IDM_EDIT_NUM2HEX,
 		IDM_EDIT_NUM2OCT,
 		IDM_EDIT_SENTENCECASE,
-		IDM_EDIT_SHOW_HEX,
 		IDM_EDIT_SPLITLINES,
 		IDM_EDIT_TITLECASE,
 		IDM_EDIT_UNESCAPECCHARS,
@@ -3009,7 +2733,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		IDM_EDIT_URLENCODE,
 		IDM_EDIT_XHTML_ESCAPE_CHAR,
 		IDM_EDIT_XHTML_UNESCAPE_CHAR,
-		IDM_VIEW_SHOWEXCERPT,
 	};
 	for (unsigned k = 0; k < COUNTOF(menuRequiresSelection); k++) {
 		EnableCmd(hmenu, menuRequiresSelection[k], hasSel);
@@ -3031,11 +2754,9 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	i = EditGetSelectedLineCount() > 1;
 	EnableCmd(hmenu, IDM_EDIT_SORTLINES, i);
 	EnableCmd(hmenu, IDM_EDIT_REMOVEDUPLICATELINE, i);
-	EnableCmd(hmenu, IDM_EDIT_MERGEDUPLICATELINE, i);
 
 	i = pLexCurrent->lexerAttr;
 	EnableCmd(hmenu, IDM_EDIT_CODE_COMPRESS, (i & LexerAttr_CodePretty));
-	EnableCmd(hmenu, IDM_EDIT_CODE_PRETTY, (i & LexerAttr_CodePretty));
 	DisableCmd(hmenu, IDM_EDIT_LINECOMMENT, (i & LexerAttr_NoLineComment));
 	DisableCmd(hmenu, IDM_EDIT_STREAMCOMMENT, (i & LexerAttr_NoBlockComment));
 
@@ -3058,15 +2779,8 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	CheckCmd(hmenu, IDM_VIEW_SHOWINDENTGUIDES, bShowIndentGuides);
 	CheckCmd(hmenu, IDM_VIEW_LINENUMBERS, bShowLineNumbers);
 	CheckCmd(hmenu, IDM_VIEW_MARGIN, bShowBookmarkMargin);
-	CheckCmd(hmenu, IDM_VIEW_CHANGE_HISTORY_MARKER, iChangeHistoryMarker);
-	CheckCmd(hmenu, IDM_VIEW_AUTOCOMPLETION_IGNORECASE, autoCompletionConfig.bIgnoreCase);
-	CheckCmd(hmenu, IDM_SET_LATEX_INPUT_METHOD, autoCompletionConfig.bLaTeXInputMethod);
 	CheckCmd(hmenu, IDM_SET_MULTIPLE_SELECTION, iSelectOption & SelectOption_EnableMultipleSelection);
-	CheckCmd(hmenu, IDM_SET_SELECTIONASFINDTEXT, iSelectOption & SelectOption_CopySelectionAsFindText);
-	CheckCmd(hmenu, IDM_SET_PASTEBUFFERASFINDTEXT, iSelectOption & SelectOption_CopyPasteBufferAsFindText);
-	CheckCmd(hmenu, IDM_SET_UNDO_REDO_SELECTION, iSelectOption & SelectOption_UndoRedoRememberSelection);
 	i = IDM_LINE_SELECTION_MODE_NONE + iLineSelectionMode;
-	CheckMenuRadioItem(hmenu, IDM_LINE_SELECTION_MODE_NONE, IDM_LINE_SELECTION_MODE_OLDVS, i, MF_BYCOMMAND);
 
 	UncheckCmd(hmenu, IDM_VIEW_MARKOCCURRENCES_OFF, bMarkOccurrences & MarkOccurrences_Enable);
 	CheckCmd(hmenu, IDM_VIEW_MARKOCCURRENCES_CASE, bMarkOccurrences & MarkOccurrences_MatchCase);
@@ -3076,13 +2790,10 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	EnableCmd(hmenu, IDM_VIEW_MARKOCCURRENCES_WORD, bMarkOccurrences & MarkOccurrences_Enable);
 	EnableCmd(hmenu, IDM_VIEW_MARKOCCURRENCES_BOOKMARK, bMarkOccurrences & MarkOccurrences_Enable);
 	i = IDM_VIEW_SHOWCALLTIP_OFF + static_cast<int>(callTipInfo.showCallTip);
-	CheckMenuRadioItem(hmenu, IDM_VIEW_SHOWCALLTIP_OFF, IDM_VIEW_SHOWCALLTIP_ABGR, i, MF_BYCOMMAND);
 
 	CheckCmd(hmenu, IDM_VIEW_SHOWWHITESPACE, bViewWhiteSpace);
 	CheckCmd(hmenu, IDM_VIEW_SHOWEOLS, bViewEOLs);
 	CheckCmd(hmenu, IDM_VIEW_WORDWRAPSYMBOLS, bShowWordWrapSymbols);
-	EnableCmd(hmenu, IDM_VIEW_UNICODE_CONTROL_CHAR, iCurrentEncoding != CPI_DEFAULT);
-	CheckCmd(hmenu, IDM_VIEW_UNICODE_CONTROL_CHAR, bShowUnicodeControlCharacter);
 	CheckCmd(hmenu, IDM_VIEW_MENU, bShowMenu);
 	CheckCmd(hmenu, IDM_VIEW_TOOLBAR, bShowToolbar);
 	EnableCmd(hmenu, IDM_VIEW_CUSTOMIZE_TOOLBAR, bShowToolbar);
@@ -3091,11 +2802,7 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	CheckCmd(hmenu, IDM_VIEW_USE_LARGE_TOOLBAR, iAutoScaleToolbar > USER_DEFAULT_SCREEN_DPI);
 #endif
 	CheckCmd(hmenu, IDM_VIEW_STATUSBAR, bShowStatusbar);
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	CheckMenuRadioItem(hmenu, IDM_LANG_USER_DEFAULT, IDM_LANG_LAST_LANGUAGE, languageMenu, MF_BYCOMMAND);
-#endif
 	CheckCmd(hmenu, IDM_VIEW_FULLSCREEN_ON_START, iFullScreenMode & FullScreenMode_OnStartup);
-	CheckCmd(hmenu, IDM_VIEW_FULLSCREEN_HIDE_TITLE, iFullScreenMode & FullScreenMode_HideCaption);
 
 	CheckCmd(hmenu, IDM_VIEW_MATCHBRACES, bMatchBraces);
 	CheckCmd(hmenu, IDM_VIEW_HIGHLIGHTCURRENT_BLOCK, bHighlightCurrentBlock);
@@ -3103,16 +2810,10 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	CheckMenuRadioItem(hmenu, IDM_VIEW_HIGHLIGHTCURRENTLINE_NONE, IDM_VIEW_HIGHLIGHTCURRENTLINE_FRAME, i, MF_BYCOMMAND);
 	CheckCmd(hmenu, IDM_VIEW_HIGHLIGHTCURRENTLINE_SUBLINE, bHighlightCurrentSubLine);
 
-	CheckCmd(hmenu, IDM_VIEW_REUSEWINDOW, bReuseWindow);
-	CheckCmd(hmenu, IDM_VIEW_STICKY_WINDOW_POSITION, bStickyWindowPosition);
-	DisableCmd(hmenu, IDM_VIEW_CLEARWINPOS, bStickyWindowPosition);
 	CheckCmd(hmenu, IDM_VIEW_SINGLEFILEINSTANCE, bSingleFileInstance);
 	CheckCmd(hmenu, IDM_VIEW_ALWAYSONTOP, IsTopMost());
-	CheckCmd(hmenu, IDM_VIEW_MINTOTRAY, bMinimizeToTray);
 	CheckCmd(hmenu, IDM_VIEW_TRANSPARENT, bTransparentMode == TransparentMode_Always);
-	CheckCmd(hmenu, IDM_VIEW_TRANSPARENT_INACTIVE, bTransparentMode == TransparentMode_Inactive);
 	i = IDM_VIEW_SCROLLPASTLASTLINE_ONE + iEndAtLastLine;
-	CheckMenuRadioItem(hmenu, IDM_VIEW_SCROLLPASTLASTLINE_ONE, IDM_VIEW_SCROLLPASTLASTLINE_QUARTER, i, MF_BYCOMMAND);
 
 	// Rendering Technology
 #if _WIN32_WINNT < _WIN32_WINNT_WIN7
@@ -3121,34 +2822,14 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	i = IDM_SET_RENDER_TECH_GDI + iRenderingTechnology;
 	CheckMenuRadioItem(hmenu, IDM_SET_RENDER_TECH_GDI, IDM_SET_RENDER_TECH_D3D, i, MF_BYCOMMAND);
 	// RTL Layout
-	CheckCmd(hmenu, IDM_SET_RTL_LAYOUT_EDIT, bEditLayoutRTL);
-	CheckCmd(hmenu, IDM_SET_RTL_LAYOUT_OTHER, bWindowLayoutRTL);
 	// Bidirectional
 	i = iRenderingTechnology != SC_TECHNOLOGY_DEFAULT;
-	EnableCmd(hmenu, IDM_SET_BIDIRECTIONAL_L2R, i);
-	EnableCmd(hmenu, IDM_SET_BIDIRECTIONAL_R2L, i);
-	i = IDM_SET_BIDIRECTIONAL_NONE + iBidirectional;
-	CheckMenuRadioItem(hmenu, IDM_SET_BIDIRECTIONAL_NONE, IDM_SET_BIDIRECTIONAL_R2L, i, MF_BYCOMMAND);
 
-	CheckCmd(hmenu, IDM_SET_USE_INLINE_IME, bUseInlineIME);
 
-	CheckCmd(hmenu, IDM_VIEW_NOSAVERECENT, bSaveRecentFiles);
-	CheckCmd(hmenu, IDM_VIEW_NOSAVEFINDREPL, bSaveFindReplace);
-	CheckCmd(hmenu, IDM_VIEW_SAVEBEFORERUNNINGTOOLS, bSaveBeforeRunningTools);
-	CheckCmd(hmenu, IDM_SET_OPEN_FOLDER_MATEPATH, bOpenFolderWithMatepath);
 
 	CheckCmd(hmenu, IDM_VIEW_CHANGENOTIFY, (iFileWatchingMode != FileWatchingMode_None));
 	CheckCmd(hmenu, IDM_SET_FILE_AUTOSAVE, (iAutoSaveOption & AutoSaveOption_Periodic) && dwAutoSavePeriod != 0);
 
-	if (StrNotEmpty(szTitleExcerpt)) {
-		i = IDM_VIEW_SHOWEXCERPT;
-	} else {
-		i = IDM_VIEW_SHOWFILENAMEONLY + static_cast<int>(iPathNameFormat);
-	}
-	CheckMenuRadioItem(hmenu, IDM_VIEW_SHOWFILENAMEONLY, IDM_VIEW_SHOWEXCERPT, i, MF_BYCOMMAND);
-
-	i = IDM_VIEW_NOESCFUNC + static_cast<int>(iEscFunction);
-	CheckMenuRadioItem(hmenu, IDM_VIEW_NOESCFUNC, IDM_VIEW_ESCEXIT, i, MF_BYCOMMAND);
 
 	CheckCmd(hmenu, IDM_VIEW_SAVESETTINGS, bSaveSettings);
 
@@ -3165,16 +2846,9 @@ static void ConvertLineEndings(int iNewEOLMode) noexcept {
 }
 
 static inline bool IsBraceMatchChar(uint32_t ch) noexcept {
-#if 0
-	return ch == '(' || ch == ')'
-		|| ch == '[' || ch == ']'
-		|| ch == '{' || ch == '}'
-		|| ch == '<' || ch == '>';
-#else
 	// see GenerateBraceMatchTable() in tools/GenerateTable.py
 	static const uint32_t table[8] = { 0, 0x50000300, 0x28000000, 0x28000000 };
 	return BitTestEx(table, ch);
-#endif
 }
 
 static inline void HandleTabCompletion() noexcept {
@@ -3527,7 +3201,13 @@ bool RunConfiguredTool(HWND hwnd, const RunToolConfig &tool) noexcept {
 		if (thread != nullptr) {
 			CloseHandle(thread);
 		} else {
-			// 线程创建失败：降级为同步等待后直接显示
+			// 线程创建失败时仍须持续读取管道，否则子进程输出填满管道后会阻塞，
+			// 后续 WaitForSingleObject 将永远无法完成。
+			char buffer[4096];
+			DWORD read = 0;
+			while (ReadFile(capture->pipeRead, buffer, COUNTOF(buffer), &read, nullptr) && read != 0) {
+				RunToolCaptureAppend(capture, buffer, read);
+			}
 			CloseHandle(capture->pipeRead);
 			WaitForSingleObject(capture->process, INFINITE);
 			GetExitCodeProcess(capture->process, &(capture->exitCode));
@@ -4178,51 +3858,9 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		FileSave(static_cast<FileSaveFlag>(FileSaveFlag_SaveAlways | FileSaveFlag_SaveAs));
 		break;
 
-	case IDM_FILE_SAVEBACKUP:
-		AutoSave_DoWork(FileSaveFlag_SaveAlways);
-		break;
-
 	case IDT_FILE_SAVECOPY:
 	case IDM_FILE_SAVECOPY:
 		FileSave(static_cast<FileSaveFlag>(FileSaveFlag_SaveAlways | FileSaveFlag_SaveAs | FileSaveFlag_SaveCopy));
-		break;
-
-	case IDM_FILE_SAVEORIGINALTIMESTAMP:
-		FileSave(static_cast<FileSaveFlag>(FileSaveFlag_SaveAlways | FileSaveFlag_OriginalTimestamp));
-		break;
-
-	case IDM_FILE_UPDATE_TIMESTAMP:
-		if (StrNotEmpty(szCurFile)) {
-			EditFileIOStatus status{};
-			EditSaveFile(szCurFile, FileSaveFlag_OriginalTimestamp | FileSaveFlag_UpdateTimestamp, status);
-			InstallFileWatching(false);
-		}
-		break;
-
-	case IDM_FILE_READONLY_FILE:
-		if (StrNotEmpty(szCurFile)) {
-			DWORD dwFileAttributes = GetFileAttributes(szCurFile);
-			if (dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
-				if (bReadOnlyFile) {
-					dwFileAttributes = (dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
-				} else {
-					dwFileAttributes |= FILE_ATTRIBUTE_READONLY;
-				}
-				if (!SetFileAttributes(szCurFile, dwFileAttributes)) {
-					MsgBoxWarn(MB_OK, IDS_READONLY_MODIFY, szCurFile);
-				}
-			} else {
-				MsgBoxWarn(MB_OK, IDS_READONLY_MODIFY, szCurFile);
-			}
-
-			dwFileAttributes = GetFileAttributes(szCurFile);
-			bReadOnlyFile = (dwFileAttributes != INVALID_FILE_ATTRIBUTES) && (dwFileAttributes & FILE_ATTRIBUTE_READONLY);
-			if (!bReadOnlyFile && bReadOnlyMode) {
-				bReadOnlyMode = false;
-				SciCall_SetReadOnly(false);
-			}
-			UpdateWindowTitle();
-		}
 		break;
 
 	case IDM_FILE_READONLY_MODE:
@@ -4274,17 +3912,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 	}
 	break;
-
-	case IDM_FILE_RELAUNCH_ELEVATED:
-		flagRelaunchElevated = RelaunchElevatedFlag_Manual;
-		if (RelaunchElevated()) {
-			DestroyWindow(hwnd);
-		}
-		break;
-
-	case IDM_FILE_OPEN_CONTAINING_FOLDER:
-		OpenContainingFolder(hwnd, szCurFile, true);
-		break;
 
 	case IDT_FILE_LAUNCH:  ///工具栏上运行
 		{
@@ -4413,17 +4040,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		sei.nShow = SW_SHOWNORMAL;
 
 		ShellExecuteEx(&sei);
-	}
-	break;
-
-	case IDM_FILE_CREATELINK: {
-		if (StrIsEmpty(szCurFile)) {
-			break;
-		}
-
-		if (!PathCreateDeskLnk(szCurFile)) {
-			MsgBoxWarn(MB_OK, IDS_ERR_CREATELINK);
-		}
 	}
 	break;
 
@@ -4570,10 +4186,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	}
 	break;
 
-	case IDM_LINEENDINGS_SETDEFAULT:
-		SelectDefLineEndingDlg(hwnd);
-		break;
-
 	case IDT_EDIT_UNDO:
 	case IDM_EDIT_UNDO:
 		SciCall_Undo();
@@ -4675,10 +4287,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		SciCall_Clear();
 		break;
 
-	case IDM_EDIT_CLEARDOCUMENT:
-		SciCall_ClearAll();
-		break;
-
 	case IDM_EDIT_CLEARCLIPBOARD:
 		if (OpenClipboard(hwnd)) {
 			if (CountClipboardFormats() > 0) {
@@ -4719,7 +4327,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 	case IDM_EDIT_REMOVEDUPLICATELINE:
-	case IDM_EDIT_MERGEDUPLICATELINE:
 		BeginWaitCursor();
 		EditSortLines(static_cast<EditSortFlag>(EditSortFlag_DontSort | ((LOWORD(wParam) == IDM_EDIT_REMOVEDUPLICATELINE) ? EditSortFlag_RemoveDuplicate : EditSortFlag_MergeDuplicate)));
 		EndWaitCursor();
@@ -4785,12 +4392,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	case IDM_EDIT_TRIMLINES:
 		BeginWaitCursor();
 		EditStripTrailingBlanks(false);
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_TRIMLEAD:
-		BeginWaitCursor();
-		EditStripLeadingBlanks(false);
 		EndWaitCursor();
 		break;
 
@@ -4896,21 +4497,9 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	case IDM_EDIT_MAP_HALFWIDTH:
 	case IDM_EDIT_MAP_SIMPLIFIED_CHINESE:
 	case IDM_EDIT_MAP_TRADITIONAL_CHINESE:
-	case IDM_EDIT_MAP_HIRAGANA:
-	case IDM_EDIT_MAP_KATAKANA:
-	case IDM_EDIT_MAP_MALAYALAM_LATIN:
-	case IDM_EDIT_MAP_DEVANAGARI_LATIN:
-	case IDM_EDIT_MAP_CYRILLIC_LATIN:
-	case IDM_EDIT_MAP_BENGALI_LATIN:
-	case IDM_EDIT_MAP_HANGUL_DECOMPOSITION:
 		BeginWaitCursor();
 		SciCall_CustomCaseMapping(LOWORD(wParam));
 		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_MAP_HANJA_HANGUL:
-		// implemented in ScintillaWin::SelectionToHangul().
-		SendMessage(hwndEdit, WM_IME_KEYDOWN, VK_HANJA, 0);
 		break;
 
 	case IDM_EDIT_CONVERTTABS:
@@ -4931,48 +4520,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		EditInsertTagDlg(hwnd);
 		break;
 
-	case IDM_EDIT_INSERT_GUID: {
-		GUID guid;
-		if (S_OK == CoCreateGuid(&guid)) {
-			char guidBuf[40]{};
-			sprintf(guidBuf, "%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-					static_cast<unsigned int>(guid.Data1), guid.Data2, guid.Data3,
-					guid.Data4[0], guid.Data4[1],
-					guid.Data4[2], guid.Data4[3], guid.Data4[4],
-					guid.Data4[5], guid.Data4[6], guid.Data4[7]
-				   );
-			SciCall_ReplaceSel(guidBuf);
-		}
-	}
-	break;
-
 	case IDM_INSERT_UNICODE_LRM:
-	case IDM_INSERT_UNICODE_RLM:
-	case IDM_INSERT_UNICODE_ZWJ:
-	case IDM_INSERT_UNICODE_ZWNJ:
-	case IDM_INSERT_UNICODE_LRE:
-	case IDM_INSERT_UNICODE_RLE:
-	case IDM_INSERT_UNICODE_LRO:
-	case IDM_INSERT_UNICODE_RLO:
-	case IDM_INSERT_UNICODE_PDF:
-	case IDM_INSERT_UNICODE_NADS:
-	case IDM_INSERT_UNICODE_NODS:
-	case IDM_INSERT_UNICODE_ASS:
-	case IDM_INSERT_UNICODE_ISS:
-	case IDM_INSERT_UNICODE_AAFS:
-	case IDM_INSERT_UNICODE_IAFS:
-	case IDM_INSERT_UNICODE_RS:
-	case IDM_INSERT_UNICODE_US:
-	case IDM_INSERT_UNICODE_LS:
-	case IDM_INSERT_UNICODE_PS:
-	case IDM_INSERT_UNICODE_ZWSP:
-	case IDM_INSERT_UNICODE_WJ:
-	case IDM_INSERT_UNICODE_LRI:
-	case IDM_INSERT_UNICODE_RLI:
-	case IDM_INSERT_UNICODE_FSI:
-	case IDM_INSERT_UNICODE_PDI:
-	case IDM_INSERT_UNICODE_ALM:
-	case IDM_INSERT_UNICODE_SHY:
 		EditInsertUnicodeControlCharacter(LOWORD(wParam));
 		break;
 
@@ -5000,10 +4548,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	}
 	break;
 
-	case IDM_EDIT_INSERT_SHEBANG:
-		EditInsertScriptShebangLine();
-		break;
-
 	case IDM_EDIT_INSERT_SHORTDATE:
 	case IDM_EDIT_INSERT_LONGDATE:
 		EditInsertDateTime(LOWORD(wParam) == IDM_EDIT_INSERT_SHORTDATE);
@@ -5024,51 +4568,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	}
 	break;
 
-	case IDM_EDIT_INSERT_UTC_DATETIME: {
-		SYSTEMTIME lt;
-		char mszBuf[40];
-		// UTC
-		GetSystemTime(&lt);
-		sprintf(mszBuf, "%04d-%02d-%02dT%02d:%02d:%02dZ", lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute, lt.wSecond);
-		SciCall_ReplaceSel(mszBuf);
-	}
-	break;
-
 	// https://www.frenk.com/2009/12/convert-filetime-to-unix-timestamp/
-	case IDM_EDIT_INSERT_TIMESTAMP:		// second	1000 milli
-	case IDM_EDIT_INSERT_TIMESTAMP_MS:	// milli	1000 micro
-	case IDM_EDIT_INSERT_TIMESTAMP_US:	// micro 	1000 nano
-	case IDM_EDIT_INSERT_TIMESTAMP_NS: {// nano
-		char mszBuf[40];
-		FILETIME ft;
-		// Windows timestamp in 100-nanosecond
-#if _WIN32_WINNT >= _WIN32_WINNT_WIN8
-		GetSystemTimePreciseAsFileTime(&ft);
-#else
-		GetSystemTimeAsFileTime(&ft);
-#endif
-		uint64_t timestamp = (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
-		// Between Jan 1, 1601 and Jan 1, 1970 there are 11644473600 seconds
-		timestamp -= UINT64_C(11644473600) * 1000 * 1000 * 10;
-		switch (LOWORD(wParam)) {
-		case IDM_EDIT_INSERT_TIMESTAMP:		// second	1000 milli
-			timestamp /= 1000U * 1000 * 10;
-			break;
-		case IDM_EDIT_INSERT_TIMESTAMP_MS:	// milli	1000 micro
-			timestamp /= 1000U * 10;
-			break;
-		case IDM_EDIT_INSERT_TIMESTAMP_US:	// micro 	1000 nano
-			timestamp /= 10U;
-			break;
-		case IDM_EDIT_INSERT_TIMESTAMP_NS:	// nano
-			timestamp *= 100U;
-			break;
-		}
-		sprintf(mszBuf, "%" PRIu64, timestamp);
-		SciCall_ReplaceSel(mszBuf);
-	}
-	break;
-
 	case CMD_INSERTFILENAME_NOEXT:
 	case IDM_EDIT_INSERT_FILENAME:
 	case IDM_EDIT_INSERT_PATHNAME:
@@ -5125,33 +4625,19 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		EditURLDecode();
 		break;
 
-	case IDM_EDIT_SHOW_HEX:
-		BeginWaitCursor();
-		EditShowHex();
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_SHOW_CHAR_INFO:
-		EditShowCharacterInfo();
-		break;
-
 	case IDM_EDIT_COPYRTF:
 	case IDM_EDIT_CODE_COMPRESS:
-	case IDM_EDIT_CODE_PRETTY:
 		BeginWaitCursor();
 		EditFormatCode(LOWORD(wParam));
 		EndWaitCursor();
 		break;
 
 	case IDM_EDIT_BASE64_ENCODE:
-	case IDM_EDIT_BASE64_SAFE_ENCODE:
-	case IDM_EDIT_BASE64_HTML_EMBEDDED_IMAGE:
 		BeginWaitCursor();
 		EditBase64Encode(static_cast<Base64EncodingFlag>(LOWORD(wParam) - IDM_EDIT_BASE64_ENCODE));
 		EndWaitCursor();
 		break;
 
-	case IDM_EDIT_BASE64_DECODE:
 	case IDM_EDIT_BASE64_DECODE_AS_HEX:
 		BeginWaitCursor();
 		EditBase64Decode(LOWORD(wParam) == IDM_EDIT_BASE64_DECODE_AS_HEX);
@@ -5307,13 +4793,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 		break;
 
-	case IDM_EDIT_SELTODOCEND:
-		SciCall_SetSelectionEnd(SciCall_GetLength());
-		break;
-	case IDM_EDIT_SELTODOCSTART:
-		SciCall_SetSelectionStart(0);
-		break;
-
 	case IDM_EDIT_COMPLETEWORD:
 		EditCompleteWord(AutoCompleteCondition_Normal, true);
 		break;
@@ -5424,35 +4903,8 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		Style_SetBookmark();
 		break;
 
-	case IDM_VIEW_CHANGE_HISTORY_MARKER:
-		if (iChangeHistoryMarker != SC_CHANGE_HISTORY_DISABLED || !SciCall_CanUndo()) {
-			iChangeHistoryMarker = (iChangeHistoryMarker == SC_CHANGE_HISTORY_DISABLED)? (SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS) : SC_CHANGE_HISTORY_DISABLED;
-			UpdateBookmarkMarginWidth();
-			SciCall_SetChangeHistory(iChangeHistoryMarker);
-		}
-		break;
-
-	case IDM_VIEW_AUTOCOMPLETION_SETTINGS:
-		if (AutoCompletionSettingsDlg(hwnd)) {
-			if ((autoCompletionConfig.iCompleteOption & AutoCompletionOption_CompleteWord) == 0) {
-				SciCall_AutoCCancel();
-			}
-		}
-		break;
-
-	case IDM_VIEW_AUTOCOMPLETION_IGNORECASE:
-		autoCompletionConfig.bIgnoreCase = !autoCompletionConfig.bIgnoreCase;
-		SciCall_AutoCCancel();
-		break;
-
-	case IDM_SET_LATEX_INPUT_METHOD:
-		autoCompletionConfig.bLaTeXInputMethod = !autoCompletionConfig.bLaTeXInputMethod;
-		break;
-
 	case IDM_SET_MULTIPLE_SELECTION:
-	case IDM_SET_SELECTIONASFINDTEXT:
-	case IDM_SET_PASTEBUFFERASFINDTEXT:
-	case IDM_SET_UNDO_REDO_SELECTION: {
+	{
 		const int option = 1 << (LOWORD(wParam) - IDM_SET_MULTIPLE_SELECTION);
 		if (iSelectOption & option) {
 			iSelectOption &= ~option;
@@ -5467,9 +4919,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	} break;
 
 	case IDM_LINE_SELECTION_MODE_NONE:
-	case IDM_LINE_SELECTION_MODE_VS:
-	case IDM_LINE_SELECTION_MODE_NORMAL:
-	case IDM_LINE_SELECTION_MODE_OLDVS:
 		iLineSelectionMode = LOWORD(wParam) - IDM_LINE_SELECTION_MODE_NONE;
 		if (iLineSelectionMode == LineSelectionMode_None) {
 			SciCall_SetSelectionMode(SC_SEL_STREAM);
@@ -5562,17 +5011,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		SetWrapVisualFlags();
 		break;
 
-	case IDM_VIEW_UNICODE_CONTROL_CHAR:
-		bShowUnicodeControlCharacter = !bShowUnicodeControlCharacter;
-		EditShowUnicodeControlCharacter(bShowUnicodeControlCharacter);
-		InvalidateStyleRedraw();
-		break;
-
 	case IDM_VIEW_SHOWCALLTIP_OFF:
-	case IDM_VIEW_SHOWCALLTIP_RGBA:
-	case IDM_VIEW_SHOWCALLTIP_ARGB:
-	case IDM_VIEW_SHOWCALLTIP_BGRA:
-	case IDM_VIEW_SHOWCALLTIP_ABGR:
 		callTipInfo.showCallTip = static_cast<ShowCallTip>(LOWORD(wParam) - IDM_VIEW_SHOWCALLTIP_OFF);
 		SciCall_SetMouseDwellTime((callTipInfo.showCallTip == ShowCallTip_None)? SC_TIME_FOREVER : CallTipDefaultMouseDwellTime);
 		break;
@@ -5672,23 +5111,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		SendWMSize(hwnd);
 		break;
 
-	case IDM_VIEW_CLEARWINPOS:
-		ClearWindowPositionHistory();
-		break;
-
-	case IDM_VIEW_STICKY_WINDOW_POSITION:
-		if (!bStickyWindowPosition) {
-			SaveSettingsNow(false, true);
-		}
-		bStickyWindowPosition = !bStickyWindowPosition;
-		IniSetBoolEx(INI_SECTION_NAME_FLAGS, L"StickyWindowPosition", bStickyWindowPosition, false);
-		break;
-
-	case IDM_VIEW_REUSEWINDOW:
-		bReuseWindow = !bReuseWindow;
-		IniSetBoolEx(INI_SECTION_NAME_FLAGS, L"ReuseWindow", bReuseWindow, false);
-		break;
-
 	case IDM_VIEW_SINGLEFILEINSTANCE:
 		bSingleFileInstance = !bSingleFileInstance;
 		IniSetBoolEx(INI_SECTION_NAME_FLAGS, L"SingleFileInstance", bSingleFileInstance, true);
@@ -5708,22 +5130,14 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		UpdateToolbar();
 		break;
 
-	case IDM_VIEW_MINTOTRAY:
-		bMinimizeToTray = !bMinimizeToTray;
-		break;
-
 	case IDM_VIEW_TRANSPARENT:
-	case IDM_VIEW_TRANSPARENT_INACTIVE: {
+	{
 		const TransparentMode mode = static_cast<TransparentMode>(LOWORD(wParam) - IDM_VIEW_TRANSPARENT + 1);
 		bTransparentMode = (bTransparentMode != mode) ? mode : TransparentMode_None;
 		SetWindowTransparentMode(hwnd, bTransparentMode == TransparentMode_Always, iOpacityLevel);
 	} break;
 
-	case IDM_VIEW_SCROLLPASTLASTLINE_NO:
 	case IDM_VIEW_SCROLLPASTLASTLINE_ONE:
-	case IDM_VIEW_SCROLLPASTLASTLINE_HALF:
-	case IDM_VIEW_SCROLLPASTLASTLINE_THIRD:
-	case IDM_VIEW_SCROLLPASTLASTLINE_QUARTER:
 		iEndAtLastLine = LOWORD(wParam) - IDM_VIEW_SCROLLPASTLASTLINE_ONE;
 		SciCall_SetEndAtLastLine(iEndAtLastLine);
 		break;
@@ -5746,29 +5160,9 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	}
 	break;
 
-	case IDM_SET_RTL_LAYOUT_EDIT:
-		bEditLayoutRTL = !bEditLayoutRTL;
-		if (bEditLayoutRTL && iRenderingTechnology != SC_TECHNOLOGY_DEFAULT) {
-			SendWMCommand(hwnd, IDM_SET_RENDER_TECH_GDI);
-		}
-		SetWindowLayoutRTL(hwndEdit, bEditLayoutRTL);
-		InvalidateStyleRedraw();
-		break;
-
-	case IDM_SET_RTL_LAYOUT_OTHER:
-		bWindowLayoutRTL = !bWindowLayoutRTL;
-		break;
-
 	case IDM_SET_BIDIRECTIONAL_NONE:
-	case IDM_SET_BIDIRECTIONAL_L2R:
-	case IDM_SET_BIDIRECTIONAL_R2L:
 		SciCall_SetBidirectional(LOWORD(wParam) - IDM_SET_BIDIRECTIONAL_NONE);
 		iBidirectional = SciCall_GetBidirectional();
-		break;
-
-	case IDM_SET_USE_INLINE_IME:
-		bUseInlineIME = bUseInlineIME? SC_IME_WINDOWED : SC_IME_INLINE;
-		SciCall_SetIMEInteraction(bUseInlineIME);
 		break;
 
 	case IDM_VIEW_FONTQUALITY_DEFAULT:
@@ -5810,27 +5204,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		UpdateWindowTitle();
 		break;
 
-	case IDM_VIEW_SHOWEXCERPT:
-		EditGetExcerpt(szTitleExcerpt, COUNTOF(szTitleExcerpt));
-		UpdateWindowTitle();
-		break;
-
-	case IDM_VIEW_NOSAVERECENT:
-		bSaveRecentFiles = !bSaveRecentFiles;
-		break;
-
-	case IDM_VIEW_NOSAVEFINDREPL:
-		bSaveFindReplace = !bSaveFindReplace;
-		break;
-
-	case IDM_VIEW_SAVEBEFORERUNNINGTOOLS:
-		bSaveBeforeRunningTools = !bSaveBeforeRunningTools;
-		break;
-
-	case IDM_SET_OPEN_FOLDER_MATEPATH:
-		bOpenFolderWithMatepath = !bOpenFolderWithMatepath;
-		break;
-
 	case IDM_VIEW_CHANGENOTIFY:
 		if (ChangeNotifyDlg(hwnd)) {
 			InstallFileWatching(false);
@@ -5849,8 +5222,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	} break;
 
 	case IDM_VIEW_NOESCFUNC:
-	case IDM_VIEW_ESCMINIMIZE:
-	case IDM_VIEW_ESCEXIT:
 		iEscFunction = static_cast<EscFunction>(LOWORD(wParam) - IDM_VIEW_NOESCFUNC);
 		break;
 
@@ -5873,10 +5244,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 	case IDM_HELP_PROJECT_HOME:
 	case IDM_HELP_LATEST_RELEASE:
-	case IDM_HELP_LATEST_BUILD:
-	case IDM_HELP_REPORT_ISSUE:
-	case IDM_HELP_FEATURE_REQUEST:
-	case IDM_HELP_ONLINE_WIKI:
 		OpenHelpLink(hwnd, LOWORD(wParam));
 		break;
 
@@ -5886,7 +5253,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 	case IDM_VIEW_FULLSCREEN_ON_START:
-	case IDM_VIEW_FULLSCREEN_HIDE_TITLE: {
+	{
 		const int config = 1 << (LOWORD(wParam) - IDM_VIEW_FULLSCREEN_ON_START);
 		if (iFullScreenMode & config) {
 			iFullScreenMode &= ~config;
@@ -6019,39 +5386,8 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 #if defined(_WIN64)
-	case IDM_FILE_LARGE_FILE_MODE_RELOAD:
-		if (StrNotEmpty(szCurFile)) {
-			bLargeFileMode = true;
-			iSrcEncoding = iCurrentEncoding;
-			FileLoad(FileLoadFlag_Reload, szCurFile);
-			bLargeFileMode = (SciCall_GetDocumentOptions() & SC_DOCUMENTOPTION_TEXT_LARGE) != 0;
-		}
-		if (!bLargeFileMode) {
-			EditConvertToLargeMode();
-		}
-		break;
-	case IDM_FILE_LARGE_FILE_MODE:
-		EditConvertToLargeMode();
-		break;
 #endif
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	case IDM_LANG_USER_DEFAULT:
-	case IDM_LANG_ENGLISH_US:
-	case IDM_LANG_CHINESE_SIMPLIFIED:
-	case IDM_LANG_CHINESE_TRADITIONAL:
-	case IDM_LANG_JAPANESE:
-	case IDM_LANG_GERMAN:
-	case IDM_LANG_ITALIAN:
-	case IDM_LANG_KOREAN:
-	case IDM_LANG_PORTUGUESE_BRAZIL:
-	case IDM_LANG_FRENCH_FRANCE:
-	case IDM_LANG_RUSSIAN:
-	case IDM_LANG_POLISH:
-	case IDM_LANG_SLOVENIAN:
-		SetUILanguage(LOWORD(wParam));
-		break;
-#endif
 
 	case CMD_TIMESTAMPS:
 		EditUpdateTimestampMatchTemplate();
@@ -6434,11 +5770,6 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 		case SCN_MARGINCLICK:
 			switch (scn->margin) {
-#if 0
-			case MarginNumber_CodeFolding:
-				FoldClickAt(scn->position, scn->modifiers);
-				break;
-#endif
 			case MarginNumber_Bookmark:
 				if (bShowBookmarkMargin) {
 					EditToggleBookmarkAt(scn->position);
@@ -6476,14 +5807,6 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 			}
 			break;
 
-#if 0
-		case SCN_NEEDSHOWN: {
-			const Sci_Line lineStart = SciCall_LineFromPosition(scn->position);
-			const Sci_Line lineEnd = SciCall_LineFromPosition(scn->position + scn->length);
-			//printf("SCN_NEEDSHOWN %zd %zd\n", lineStart, lineEnd);
-			FoldExpandRange(lineStart, lineEnd);
-		} break;
-#endif
 		}
 		break;
 
@@ -7781,12 +7104,6 @@ void ParseCommandLine() noexcept {
 		return;
 	}
 
-#if 0
-	FILE *fp = fopen("args-dump.txt", "wb");
-	fwrite("\xFF\xFE", 1, 2, fp);
-	fwrite(lpCmdLine, 1, cmdSize * sizeof(WCHAR), fp);
-	fclose(fp);
-#endif
 
 	// Good old console can also send args separated by Tabs
 	StrTab2Space(lpCmdLine);
@@ -7889,10 +7206,6 @@ void LoadFlags() noexcept {
 	LoadIniSection(INI_SECTION_NAME_FLAGS, pIniSectionBuf, cchIniSection);
 	section.Parse(pIniSectionBuf);
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	uiLanguage = static_cast<LANGID>(section.GetInt(L"UILanguage", LANG_USER_DEFAULT));
-	ValidateUILangauge();
-#endif
 
 	bSingleFileInstance = section.GetBool(L"SingleFileInstance", true);
 	bReuseWindow = section.GetBool(L"ReuseWindow", false);
@@ -8141,10 +7454,6 @@ void UpdateStatusbar() noexcept {
 	const Sci_Line iLine = SciCall_LineFromPosition(iPos);
 	const Sci_Line iLines = SciCall_GetLineCount();
 
-#if 0
-	StopWatch watch;
-	watch.Start();
-#endif
 	Sci_TextToFindFull ft = { { SciCall_PositionFromLine(iLine), iPos }, nullptr, 0, { 0, 0 } };
 	SciCall_CountCharactersAndColumns(&ft);
 	const Sci_Position iChar = ft.chrgText.cpMin + 1;
@@ -8168,10 +7477,6 @@ void UpdateStatusbar() noexcept {
 		iLineChar = cachedStatusItem.iLineChar;
 		iLineColumn = cachedStatusItem.iLineColumn;
 	}
-#if 0
-	watch.Stop();
-	watch.ShowLog("CountCharacters time");
-#endif
 
 	WCHAR tchCurLine[32];
 	WCHAR tchDocLine[32];
@@ -8642,19 +7947,6 @@ bool FileLoad(FileLoadFlag loadFlag, LPCWSTR lpszFile) {
 			flagReadOnlyMode &= ReadOnlyMode_AllFile;
 			SciCall_SetReadOnly(true);
 		} else {
-#if NP2_ENABLE_DOT_LOG_FEATURE
-			if (IsFileStartsWithDotLog()) {
-				bRestoreView = true;
-				SciCall_DocumentEnd();
-				SciCall_BeginUndoAction();
-				SciCall_NewLine();
-				SendWMCommand(hwndMain, IDM_EDIT_INSERT_SHORTDATE);
-				SciCall_DocumentEnd();
-				SciCall_NewLine();
-				SciCall_EndUndoAction();
-				SciCall_DocumentEnd();
-			}
-#endif
 		}
 		if (bRestoreView) {
 			SciCall_SetSel(iAnchorPos, iCurPos);
@@ -8885,7 +8177,7 @@ void EditApplyDefaultEncoding(LPCEDITLEXER pLex, BOOL bLexerChanged) noexcept {
 		break;
 
 	case NP2LEX_VHDL:
-		iEncoding = Encoding_GetIndex(1252); // ISO-8859-1
+		iEncoding = CPI_DEFAULT;
 		iEOLMode = iCurrentEOLMode;
 		break;
 

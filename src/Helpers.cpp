@@ -55,13 +55,7 @@ void StopWatch::Show(LPCWSTR msg) const noexcept {
 
 void StopWatch::ShowLog(LPCSTR msg) const noexcept {
 	const double elapsed = Get();
-#if 0
-	char buf[256];
-	snprintf(buf, COUNTOF(buf), "%s %s: %.6f\n", "Notepad4", msg, elapsed);
-	DebugPrint(buf);
-#else
 	printf("%s %s: %.6f\n", "Notepad4", msg, elapsed);
-#endif
 }
 
 void DebugPrintf(const char *fmt, ...) noexcept {
@@ -380,20 +374,6 @@ HBITMAP LoadBitmapFile(LPCWSTR path) noexcept {
 	return hbmp;
 }
 
-HBITMAP EnlargeImageForDPI(HBITMAP hbmp, UINT dpi) noexcept {
-	BITMAP bmp;
-	if (dpi > USER_DEFAULT_SCREEN_DPI && GetObject(hbmp, sizeof(BITMAP), &bmp)) {
-		const int width = MulDiv(dpi, bmp.bmWidth, USER_DEFAULT_SCREEN_DPI);
-		const int height = MulDiv(dpi, bmp.bmHeight, USER_DEFAULT_SCREEN_DPI);
-		HBITMAP hCopy = static_cast<HBITMAP>(CopyImage(hbmp, IMAGE_BITMAP, width, height, LR_COPYRETURNORG | LR_COPYDELETEORG));
-		if (hCopy != nullptr) {
-			hbmp = hCopy;
-		}
-	}
-
-	return hbmp;
-}
-
 HBITMAP ResizeImageForDPI(HBITMAP hbmp, UINT dpi) noexcept {
 	BITMAP bmp;
 	if (GetObject(hbmp, sizeof(BITMAP), &bmp)) {
@@ -616,24 +596,7 @@ bool BitmapAlphaBlend(HBITMAP hbmp, COLORREF crDest, BYTE alpha) noexcept {
 			//FILE *fp = fopen("bitmap.dat", "wb");
 			//fwrite(bmp.bmBits, 1, bmp.bmHeight*bmp.bmWidth*4, fp);
 			//fclose(fp);
-#if 0//NP2_USE_AVX512
-			#define BitmapAlphaBlend_Tag	"avx512 8x1"
-			const ULONG count = (bmp.bmHeight * bmp.bmWidth) / 8U;
-			__m256i *prgba = static_cast<__m256i *>(bmp.bmBits);
-
-			const __m512i i16x32Alpha = _mm512_broadcastw_epi16(_mm_cvtsi32_si128(alpha));
-			const __m512i i16x32Back = _mm512_broadcastq_epi64(_mm_mullo_epi16(rgba_to_bgra_epi16_sse2_si32(crDest), mm_xor_alpha_epi16(_mm512_castsi512_si128(i16x32Alpha))));
-			const __m512i i16x32_0x8081 = _mm512_broadcast_i32x4(_mm_set1_epi16(-0x8000 | 0x81));
-			for (ULONG x = 0; x < count; x++, prgba++) {
-				const __m512i origin = unpack_color_epi16_avx512_ptr256(prgba);
-				__m512i i16x32Fore = _mm512_mullo_epi16(origin, i16x32Alpha);
-				i16x32Fore = _mm512_add_epi16(i16x32Fore, i16x32Back);
-				i16x32Fore = mm512_div_epu16_by_255(i16x32Fore, i16x32_0x8081);
-				i16x32Fore = _mm512_mask_blend_epi16(0x77777777, origin, i16x32Fore);
-				i16x32Fore = pack_color_epi16_avx512_si512(i16x32Fore);
-				_mm256_storeu_si256(prgba, _mm512_castsi512_si256(i16x32Fore));
-			}
-
+#if NP2_USE_AVX2
 #elif NP2_USE_AVX2
 #if 1
 			#define BitmapAlphaBlend_Tag	"avx2 4x1"
@@ -1274,12 +1237,6 @@ void ResizeDlg_InitEx(HWND hwnd, int *cxFrame, int *cyFrame, const DWORD *contro
 
 	SetWindowPos(hwnd, nullptr, 0, 0, cx, cy, SWP_NOZORDER | SWP_NOMOVE);
 
-#if 0
-	HMENU hmenu = GetSystemMenu(hwnd, FALSE);
-	DeleteMenu(hmenu, SC_RESTORE, MF_BYCOMMAND);
-	DeleteMenu(hmenu, SC_MINIMIZE, MF_BYCOMMAND);
-	DeleteMenu(hmenu, SC_MAXIMIZE, MF_BYCOMMAND);
-#endif
 
 	HWND hwndCtl = GetDlgItem(hwnd, LOWORD(pm->controlDefinition[0]));
 	const int cGrip = SystemMetricsForDpi(SM_CXHTHUMB, pm->dpi);
@@ -1625,62 +1582,6 @@ INT GetCheckedRadioButton(HWND hwnd, int nIDFirstButton, int nIDLastButton) noex
 	return -1; // IDC_STATIC;
 }
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-HMODULE LoadLocalizedResourceDLL(UINT lang, LPCWSTR dllName) noexcept {
-	if (lang == LANG_USER_DEFAULT) {
-		lang = GetUserDefaultUILanguage();
-	}
-
-	LPCWSTR folder = nullptr;
-	const LANGID subLang = SUBLANGID(lang);
-	switch (PRIMARYLANGID(lang)) {
-	case LANG_ENGLISH:
-	default:
-		return nullptr;
-	case LANG_CHINESE:
-		folder = IsChineseTraditionalSubLang(subLang) ? L"zh-Hant" : L"zh-Hans";
-		break;
-	case LANG_FRENCH:
-		folder = L"fr";
-		break;
-	case LANG_GERMAN:
-		folder = L"de";
-		break;
-	case LANG_ITALIAN:
-		folder = L"it";
-		break;
-	case LANG_JAPANESE:
-		folder = L"ja";
-		break;
-	case LANG_KOREAN:
-		folder = L"ko";
-		break;
-	case LANG_POLISH:
-		folder = L"pl";
-		break;
-	case LANG_PORTUGUESE:
-		folder = L"pt-BR";
-		break;
-	case LANG_RUSSIAN:
-		folder = L"ru";
-		break;
-	case LANG_SLOVENIAN:
-		folder = L"sl";
-		break;
-	}
-
-	WCHAR path[MAX_PATH];
-	lstrcpy(path, szExeRealPath);
-	PathRemoveFileSpec(path);
-	PathAppend(path, L"locale");
-	PathAppend(path, folder);
-	PathAppend(path, dllName);
-
-	constexpr DWORD flags = LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE;
-	HMODULE hDLL = LoadLibraryEx(path, nullptr, flags);
-	return hDLL;
-}
-#endif // NP2_ENABLE_APP_LOCALIZATION_DLL
 
 bool PathGetRealPath(HANDLE hFile, LPCWSTR lpszSrc, LPWSTR lpszDest) noexcept {
 	WCHAR path[8 + MAX_PATH] = L"";
@@ -2067,10 +1968,6 @@ void OpenContainingFolder(HWND hwnd, LPCWSTR pszFile, bool bSelect) noexcept {
 			hr = SHOpenFolderAndSelectItems(pidl, 1, reinterpret_cast<PCUITEMID_CHILD_ARRAY>(&pidlEntry), 0);
 			CoTaskMemFree(pidlEntry);
 		} else if (!bSelect) {
-#if 0
-			// Use an invalid item to open the folder?
-			hr = SHOpenFolderAndSelectItems(pidl, 1, reinterpret_cast<PCUITEMID_CHILD_ARRAY>(&pidl), 0);
-#else
 			SHELLEXECUTEINFO sei;
 			memset(&sei, 0, sizeof(SHELLEXECUTEINFO));
 
@@ -2084,7 +1981,6 @@ void OpenContainingFolder(HWND hwnd, LPCWSTR pszFile, bool bSelect) noexcept {
 
 			const BOOL result = ShellExecuteEx(&sei);
 			hr = result ? S_OK : S_FALSE;
-#endif
 		} else {
 			// open parent folder and select the folder
 			hr = SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
@@ -2095,20 +1991,6 @@ void OpenContainingFolder(HWND hwnd, LPCWSTR pszFile, bool bSelect) noexcept {
 		}
 	}
 
-#if 0
-	if (path == nullptr) {
-		path = wchDirectory;
-	}
-
-	// open a new explorer window every time
-	LPWSTR szParameters = static_cast<LPWSTR>(NP2HeapAlloc((lstrlen(path) + 64) * sizeof(WCHAR)));
-	lstrcpy(szParameters, bSelect ? L"/select," : L"");
-	lstrcat(szParameters, L"\"");
-	lstrcat(szParameters, path);
-	lstrcat(szParameters, L"\"");
-	ShellExecute(hwnd, L"open", L"explorer", szParameters, nullptr, SW_SHOW);
-	NP2HeapFree(szParameters);
-#endif
 }
 
 //=============================================================================
@@ -2716,30 +2598,6 @@ DLGTEMPLATE *LoadThemedDialogTemplate(LPCWSTR lpDialogTemplateID, HINSTANCE hIns
 	memcpy(reinterpret_cast<BYTE *>(pTemplate), pRsrcMem, dwTemplateSize);
 	FreeResource(hRsrcMem);
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL && NP2_ENABLE_TEST_LOCALIZATION_LAYOUT
-	extern LANGID uiLanguage;
-	LPCWSTR lfFaceName;
-	constexpr WORD wFontSize = 9;
-	const LANGID subLang = SUBLANGID(uiLanguage);
-	// https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography#fonts-for-non-latin-languages
-	// https://learn.microsoft.com/en-us/globalization/fonts-layout/font-support
-	switch (PRIMARYLANGID(uiLanguage)) {
-	default:
-	case LANG_ENGLISH:
-		// Segoe UI or Segoe UI Variable
-		return pTemplate;
-	case LANG_CHINESE:
-		lfFaceName = IsChineseTraditionalSubLang(subLang) ? L"Microsoft JhengHei UI" : L"Microsoft YaHei UI";
-		break;
-	case LANG_JAPANESE:
-		lfFaceName = L"Yu Gothic UI";
-		break;
-	case LANG_KOREAN:
-		lfFaceName = L"Malgun Gothic";
-		break;
-	}
-
-#else
 	// https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-getstockobject
 	NONCLIENTMETRICS ncm;
 	ncm.cbSize = sizeof(NONCLIENTMETRICS);
@@ -2754,7 +2612,6 @@ DLGTEMPLATE *LoadThemedDialogTemplate(LPCWSTR lpDialogTemplateID, HINSTANCE hIns
 	lfHeight = max(lfHeight, 9);
 	const WORD wFontSize = static_cast<WORD>(lfHeight);
 	LPCWSTR lfFaceName = ncm.lfMessageFont.lfFaceName;
-#endif //  NP2_ENABLE_TEST_LOCALIZATION_LAYOUT
 
 	const bool bDialogEx = DialogTemplate_IsDialogEx(pTemplate);
 	const BOOL bHasFont = DialogTemplate_HasFont(pTemplate, bDialogEx);

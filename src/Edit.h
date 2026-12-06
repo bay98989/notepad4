@@ -200,7 +200,6 @@ char*	EditEscapeChars(EscapeMenu menu, const char *pszText, size_t &iSelCount) n
 void	EditCalculateExpr(int menu);
 char*	EditCharacterToHex(int menu, LPCSTR lpszSelection, size_t &iSelCount, UINT cpEdit) noexcept;
 void	EditShowHex() noexcept;
-void	EditShowCharacterInfo() noexcept;
 
 enum Base64EncodingFlag {
 	Base64EncodingFlag_Default,
@@ -225,7 +224,6 @@ void	EditPadWithSpaces(bool bSkipEmpty, bool bNoUndoGroup) noexcept;
 void	EditStripFirstCharacter() noexcept;
 void	EditStripLastCharacter() noexcept;
 void	EditStripTrailingBlanks(bool bIgnoreSelection) noexcept;
-void	EditStripLeadingBlanks(bool bIgnoreSelection) noexcept;
 void	EditCompressSpaces() noexcept;
 void	EditRemoveBlankLines(bool bMerge) noexcept;
 void	EditWrapToColumn(int nColumn/*, int nTabWidth*/) noexcept;
@@ -447,7 +445,6 @@ void	EditAutoCloseXMLTag() noexcept;
 void	EditAutoIndent() noexcept;
 void	EditToggleCommentLine(bool alternative) noexcept;
 void	EditToggleCommentBlock(bool alternative) noexcept;
-void	EditInsertScriptShebangLine() noexcept;
 
 enum CallTipType {
 	CallTipType_None,
@@ -620,12 +617,6 @@ int		Encoding_GetIndex(UINT codePage) noexcept;
 int		Encoding_GetAnsiIndex() noexcept;
 void	Encoding_AddToTreeView(HWND hwnd, int idSel, bool bRecodeOnly) noexcept;
 bool	Encoding_GetFromTreeView(HWND hwnd, int *pidEncoding, bool bQuiet) noexcept;
-#if 0
-void	Encoding_AddToListView(HWND hwnd, int idSel, bool bRecodeOnly) noexcept;
-bool	Encoding_GetFromListView(HWND hwnd, int *pidEncoding) noexcept;
-void	Encoding_AddToComboboxEx(HWND hwnd, int idSel, bool bRecodeOnly) noexcept;
-bool	Encoding_GetFromComboboxEx(HWND hwnd, int *pidEncoding) noexcept;
-#endif
 
 UINT	CodePageFromCharSet(UINT uCharSet) noexcept;
 bool	IsUTF8(const char *data, DWORD length) noexcept;

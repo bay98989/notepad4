@@ -52,9 +52,6 @@ extern int		iDefaultEOLMode;
 extern bool		bWarnLineEndings;
 extern bool		bFixLineEndings;
 extern bool		bAutoStripBlanks;
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-extern LANGID uiLanguage;
-#endif
 extern int iWrapColumn;
 
 static inline HWND GetMsgBoxParent() noexcept {
@@ -77,11 +74,7 @@ int MsgBox(UINT uType, UINT uIdMsg, ...) noexcept {
 	wvsprintf(szText, szBuf, va);
 	va_end(va);
 
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	const LANGID lang = uiLanguage;
-#else
 	constexpr LANGID lang = LANG_USER_DEFAULT;
-#endif
 
 	if (uType & MB_SERVICE_NOTIFICATION) {
 		uType &= ~MB_SERVICE_NOTIFICATION;
@@ -140,11 +133,7 @@ void DisplayCmdLineHelp(HWND hwnd) noexcept {
 	mbp.lpszIcon = MAKEINTRESOURCE(IDR_MAINWND);
 	mbp.dwContextHelpId = 0;
 	mbp.lpfnMsgBoxCallback = nullptr;
-#if NP2_ENABLE_APP_LOCALIZATION_DLL
-	mbp.dwLanguageId = uiLanguage;
-#else
 	mbp.dwLanguageId = LANG_USER_DEFAULT;
-#endif
 	if (bWindowLayoutRTL) {
 		mbp.dwStyle |= MB_RTLREADING;
 	}
@@ -177,18 +166,6 @@ void OpenHelpLink(HWND hwnd, int cmd) noexcept {
 		break;
 	case IDM_HELP_LATEST_RELEASE:
 		link = HELP_LINK_LATEST_RELEASE;
-		break;
-	case IDM_HELP_LATEST_BUILD:
-		link = HELP_LINK_LATEST_BUILD;
-		break;
-	case IDM_HELP_REPORT_ISSUE:
-		link = HELP_LINK_REPORT_ISSUE;
-		break;
-	case IDM_HELP_FEATURE_REQUEST:
-		link = HELP_LINK_FEATURE_REQUEST;
-		break;
-	case IDM_HELP_ONLINE_WIKI:
-		link = HELP_LINK_ONLINE_WIKI;
 		break;
 	}
 
@@ -732,7 +709,7 @@ static INT_PTR CALLBACK RunToolsConfigDlgProc(HWND hwnd, UINT umsg, WPARAM wPara
 			RunToolsGetCurrent(hwnd, tool);
 			if (RunConfiguredTool(hwnd, tool)) {
 				WCHAR text[256];
-				GetString(IDS_RUNTOOLS_STARTED, text, COUNTOF(text));
+				GetString(tool.captureOutput ? IDS_RUNTOOLS_CAPTURE_STARTED : IDS_RUNTOOLS_STARTED, text, COUNTOF(text));
 				SetDlgItemText(hwnd, IDC_RUNTOOLS_STATUS, text);
 			}
 		} break;
@@ -2154,69 +2131,9 @@ bool SelectEncodingDlg(HWND hwnd, int *pidREncoding, UINT uidLabel) noexcept {
 
 //=============================================================================
 //
-// SelectDefLineEndingDlgProc()
+// WarnLineEndingDlgProc()
 //
-static INT_PTR CALLBACK SelectDefLineEndingDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
-	UNREFERENCED_PARAMETER(lParam);
-
-	switch (umsg) {
-	case WM_INITDIALOG: {
-		// Load options
-		HWND hwndCtl = GetDlgItem(hwnd, IDC_EOLMODELIST);
-		WCHAR wch[128];
-		for (int i = 0; i < 3; i++) {
-			GetString(IDS_EOLMODENAME_CRLF + GetScintillaEOLMode(i), wch, COUNTOF(wch));
-			ComboBox_AddString(hwndCtl, wch);
-		}
-
-		ComboBox_SetCurSel(hwndCtl, iDefaultEOLMode);
-		ComboBox_SetExtendedUI(hwndCtl, TRUE);
-
-		if (bWarnLineEndings) {
-			CheckDlgButton(hwnd, IDC_WARNINCONSISTENTEOLS, BST_CHECKED);
-		}
-
-		if (bFixLineEndings) {
-			CheckDlgButton(hwnd, IDC_CONSISTENTEOLS, BST_CHECKED);
-		}
-
-		if (bAutoStripBlanks) {
-			CheckDlgButton(hwnd, IDC_AUTOSTRIPBLANKS, BST_CHECKED);
-		}
-
-		DarkMode_InitDialog(hwnd);
-	}
-	return TRUE;
-
-	case WM_COMMAND:
-		switch (LOWORD(wParam)) {
-		case IDOK: {
-			iDefaultEOLMode = static_cast<int>(SendDlgItemMessage(hwnd, IDC_EOLMODELIST, CB_GETCURSEL, 0, 0));
-			bWarnLineEndings = IsButtonChecked(hwnd, IDC_WARNINCONSISTENTEOLS);
-			bFixLineEndings = IsButtonChecked(hwnd, IDC_CONSISTENTEOLS);
-			bAutoStripBlanks = IsButtonChecked(hwnd, IDC_AUTOSTRIPBLANKS);
-			EndDialog(hwnd, IDOK);
-		}
-		break;
-
-		case IDCANCEL:
-			EndDialog(hwnd, IDCANCEL);
-			break;
-		}
-		return TRUE;
-	}
-	return FALSE;
-}
-
 //=============================================================================
-//
-// SelectDefLineEndingDlg()
-//
-bool SelectDefLineEndingDlg(HWND hwnd) noexcept {
-	const INT_PTR iResult = ThemedDialogBoxParam(g_hInstance, MAKEINTRESOURCE(IDD_DEFEOLMODE), hwnd, SelectDefLineEndingDlgProc, 0);
-	return iResult == IDOK;
-}
-
 static INT_PTR CALLBACK WarnLineEndingDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
 	switch (umsg) {
 	case WM_INITDIALOG: {
@@ -2351,249 +2268,6 @@ void ZoomLevelDlg(HWND hwnd, bool bBottom) noexcept {
 }
 
 extern EditAutoCompletionConfig autoCompletionConfig;
-
-static INT_PTR CALLBACK AutoCompletionSettingsDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
-	UNREFERENCED_PARAMETER(lParam);
-
-	switch (umsg) {
-	case WM_INITDIALOG: {
-		int mask = autoCompletionConfig.iCompleteOption;
-		if (autoCompletionConfig.bIndentText) {
-			CheckDlgButton(hwnd, IDC_AUTO_INDENT_TEXT, BST_CHECKED);
-		}
-		if (mask & AutoCompletionOption_CloseTags) {
-			CheckDlgButton(hwnd, IDC_AUTO_CLOSE_TAGS, BST_CHECKED);
-		}
-		if (mask & AutoCompletionOption_CompleteWord) {
-			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_WORD, BST_CHECKED);
-		}
-		if (mask & AutoCompletionOption_ScanWordsInDocument) {
-			CheckDlgButton(hwnd, IDC_AUTOC_SCAN_DOCUMENT_WORDS, BST_CHECKED);
-		}
-		if (mask & AutoCompletionOption_OnlyWordsInDocument) {
-			CheckDlgButton(hwnd, IDC_AUTOC_ONLY_DOCUMENT_WORDS, BST_CHECKED);
-		}
-		if (mask & AutoCompletionOption_EnglishIMEModeOnly) {
-			CheckDlgButton(hwnd, IDC_AUTOC_ENGLISH_IME_ONLY, BST_CHECKED);
-		}
-
-		SetDlgItemInt(hwnd, IDC_AUTOC_VISIBLE_ITEM_COUNT, autoCompletionConfig.iVisibleItemCount, FALSE);
-		SendDlgItemMessage(hwnd, IDC_AUTOC_VISIBLE_ITEM_COUNT, EM_LIMITTEXT, 8, 0);
-
-		SetDlgItemInt(hwnd, IDC_AUTOC_MIN_WORD_LENGTH, autoCompletionConfig.iMinWordLength, FALSE);
-		SendDlgItemMessage(hwnd, IDC_AUTOC_MIN_WORD_LENGTH, EM_LIMITTEXT, 8, 0);
-
-		SetDlgItemInt(hwnd, IDC_AUTOC_MIN_NUMBER_LENGTH, autoCompletionConfig.iMinNumberLength, FALSE);
-		SendDlgItemMessage(hwnd, IDC_AUTOC_MIN_NUMBER_LENGTH, EM_LIMITTEXT, 8, 0);
-
-		WCHAR wch[32];
-		wsprintf(wch, L"%u ms", autoCompletionConfig.dwScanWordsTimeout);
-		SetDlgItemText(hwnd, IDC_AUTOC_SCAN_WORDS_TIMEOUT, wch);
-
-		mask = autoCompletionConfig.fCompleteScope;
-		if (mask & AutoCompleteScope_Commont) {
-			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_INSIDE_COMMONT, BST_CHECKED);
-		}
-		if (mask & AutoCompleteScope_String) {
-			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_INSIDE_STRING, BST_CHECKED);
-		}
-		if (mask & AutoCompleteScope_PlainText) {
-			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_INSIDE_PLAINTEXT, BST_CHECKED);
-		}
-
-		mask = autoCompletionConfig.fScanWordScope;
-		if (mask & AutoCompleteScope_Commont) {
-			CheckDlgButton(hwnd, IDC_SCAN_WORD_INSIDE_COMMONT, BST_CHECKED);
-		}
-		if (mask & AutoCompleteScope_String) {
-			CheckDlgButton(hwnd, IDC_SCAN_WORD_INSIDE_STRING, BST_CHECKED);
-		}
-		if (mask & AutoCompleteScope_PlainText) {
-			CheckDlgButton(hwnd, IDC_SCAN_WORD_INSIDE_PLAINTEXT, BST_CHECKED);
-		}
-
-		mask = autoCompletionConfig.fAutoCompleteFillUpMask;
-		if (mask & AutoCompleteFillUpMask_Enter) {
-			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_ENTER, BST_CHECKED);
-		}
-		if (mask & AutoCompleteFillUpMask_Tab) {
-			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_TAB, BST_CHECKED);
-		}
-		if (mask & AutoCompleteFillUpMask_Space) {
-			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_SPACE, BST_CHECKED);
-		}
-		if (mask & AutoCompleteFillUpMask_Punctuation) {
-			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION, BST_CHECKED);
-		}
-
-		SetDlgItemText(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION_LIST, autoCompletionConfig.wszAutoCompleteFillUp);
-		SendDlgItemMessage(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION_LIST, EM_LIMITTEXT, MAX_AUTO_COMPLETION_FILLUP_LENGTH, 0);
-
-		mask = autoCompletionConfig.fAutoInsertMask;
-		if (mask & AutoInsertMask_Parenthesis) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_PARENTHESIS, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_Brace) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_BRACE, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_SquareBracket) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SQUARE_BRACKET, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_AngleBracket) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_ANGLE_BRACKET, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_DoubleQuote) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_DOUBLE_QUOTE, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_SingleQuote) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SINGLE_QUOTE, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_Backtick) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_BACKTICK, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_SpaceAfterComma) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SPACE_COMMA, BST_CHECKED);
-		}
-		if (mask & AutoInsertMask_SpaceAfterComment) {
-			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SPACE_COMMENT, BST_CHECKED);
-		}
-
-		mask = autoCompletionConfig.iAsmLineCommentChar;
-		CheckRadioButton(hwnd, IDC_ASM_LINE_COMMENT_SEMICOLON, IDC_ASM_LINE_COMMENT_AT, IDC_ASM_LINE_COMMENT_SEMICOLON + mask);
-
-		DarkMode_InitDialog(hwnd);
-	}
-	return TRUE;
-
-	case WM_COMMAND:
-		switch (LOWORD(wParam)) {
-		case IDOK: {
-			autoCompletionConfig.bIndentText = IsButtonChecked(hwnd, IDC_AUTO_INDENT_TEXT);
-
-			int mask = AutoCompletionOption_None;
-			if (IsButtonChecked(hwnd, IDC_AUTO_CLOSE_TAGS)) {
-				mask |= AutoCompletionOption_CloseTags;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_WORD)) {
-				mask |= AutoCompletionOption_CompleteWord;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTOC_SCAN_DOCUMENT_WORDS)) {
-				mask |= AutoCompletionOption_ScanWordsInDocument;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTOC_ONLY_DOCUMENT_WORDS)) {
-				mask |= AutoCompletionOption_OnlyWordsInDocument;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTOC_ENGLISH_IME_ONLY)) {
-				mask |= AutoCompletionOption_EnglishIMEModeOnly;
-			}
-			autoCompletionConfig.iCompleteOption = mask;
-
-			mask = GetDlgItemInt(hwnd, IDC_AUTOC_VISIBLE_ITEM_COUNT, nullptr, FALSE);
-			autoCompletionConfig.iVisibleItemCount = max(mask, MIN_AUTO_COMPLETION_VISIBLE_ITEM_COUNT);
-
-			mask = GetDlgItemInt(hwnd, IDC_AUTOC_MIN_WORD_LENGTH, nullptr, FALSE);
-			autoCompletionConfig.iMinWordLength = max(mask, MIN_AUTO_COMPLETION_WORD_LENGTH);
-
-			mask = GetDlgItemInt(hwnd, IDC_AUTOC_MIN_NUMBER_LENGTH, nullptr, FALSE);
-			autoCompletionConfig.iMinNumberLength = max(mask, MIN_AUTO_COMPLETION_NUMBER_LENGTH);
-
-			WCHAR wch[32];
-			GetDlgItemText(hwnd, IDC_AUTOC_SCAN_WORDS_TIMEOUT, wch, COUNTOF(wch));
-			if (CRTStrToInt(wch, &mask)) {
-				autoCompletionConfig.dwScanWordsTimeout = max(mask, AUTOC_SCAN_WORDS_MIN_TIMEOUT);
-			}
-
-			mask = AutoCompleteScope_Other;
-			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_INSIDE_COMMONT)) {
-				mask |= AutoCompleteScope_Commont;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_INSIDE_STRING)) {
-				mask |= AutoCompleteScope_String;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_INSIDE_PLAINTEXT)) {
-				mask |= AutoCompleteScope_PlainText;
-			}
-			autoCompletionConfig.fCompleteScope = mask;
-
-			mask = AutoCompleteScope_Other;
-			if (IsButtonChecked(hwnd, IDC_SCAN_WORD_INSIDE_COMMONT)) {
-				mask |= AutoCompleteScope_Commont;
-			}
-			if (IsButtonChecked(hwnd, IDC_SCAN_WORD_INSIDE_STRING)) {
-				mask |= AutoCompleteScope_String;
-			}
-			if (IsButtonChecked(hwnd, IDC_SCAN_WORD_INSIDE_PLAINTEXT)) {
-				mask |= AutoCompleteScope_PlainText;
-			}
-			autoCompletionConfig.fScanWordScope = mask;
-
-			mask = AutoCompleteFillUpMask_None;
-			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_ENTER)) {
-				mask |= AutoCompleteFillUpMask_Enter;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_TAB)) {
-				mask |= AutoCompleteFillUpMask_Tab;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_SPACE)) {
-				mask |= AutoCompleteFillUpMask_Space;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION)) {
-				mask |= AutoCompleteFillUpMask_Punctuation;
-			}
-
-			autoCompletionConfig.fAutoCompleteFillUpMask = mask;
-			GetDlgItemText(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION_LIST, autoCompletionConfig.wszAutoCompleteFillUp, COUNTOF(autoCompletionConfig.wszAutoCompleteFillUp));
-
-			mask = AutoInsertMask_None;
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_PARENTHESIS)) {
-				mask |= AutoInsertMask_Parenthesis;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_BRACE)) {
-				mask |= AutoInsertMask_Brace;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SQUARE_BRACKET)) {
-				mask |= AutoInsertMask_SquareBracket;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_ANGLE_BRACKET)) {
-				mask |= AutoInsertMask_AngleBracket;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_DOUBLE_QUOTE)) {
-				mask |= AutoInsertMask_DoubleQuote;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SINGLE_QUOTE)) {
-				mask |= AutoInsertMask_SingleQuote;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_BACKTICK)) {
-				mask |= AutoInsertMask_Backtick;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SPACE_COMMA)) {
-				mask |= AutoInsertMask_SpaceAfterComma;
-			}
-			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SPACE_COMMENT)) {
-				mask |= AutoInsertMask_SpaceAfterComment;
-			}
-
-			autoCompletionConfig.fAutoInsertMask = mask;
-			autoCompletionConfig.iAsmLineCommentChar = GetCheckedRadioButton(hwnd, IDC_ASM_LINE_COMMENT_SEMICOLON, IDC_ASM_LINE_COMMENT_AT) - IDC_ASM_LINE_COMMENT_SEMICOLON;
-			EditCompleteUpdateConfig();
-			SciCall_SetAutoInsertMask(mask);
-			EndDialog(hwnd, IDOK);
-		}
-		break;
-
-		case IDCANCEL:
-			EndDialog(hwnd, IDCANCEL);
-			break;
-		}
-		return TRUE;
-	}
-	return FALSE;
-}
-
-bool AutoCompletionSettingsDlg(HWND hwnd) noexcept {
-	const INT_PTR iResult = ThemedDialogBoxParam(g_hInstance, MAKEINTRESOURCE(IDD_AUTOCOMPLETION), hwnd, AutoCompletionSettingsDlgProc, 0);
-	return iResult == IDOK;
-}
 
 extern int iAutoSaveOption;
 extern DWORD dwAutoSavePeriod;
@@ -2805,45 +2479,6 @@ INT_PTR InfoBox(UINT uType, LPCWSTR lpstrSetting, UINT uidMessage, ...) noexcept
 	const INT_PTR result = ThemedDialogBoxParam(g_hInstance, MAKEINTRESOURCE(IDD_INFOBOX), hwnd, InfoBoxDlgProc, AsInteger<LPARAM>(&ib));
 	DestroyIcon(hIcon);
 
-#if 0// task dialog
-	// pad message to multiline to make the dialog looks better
-	lpstrMessage[len++] = '\r';
-	lpstrMessage[len++] = '\n';
-	lpstrMessage[len++] = '\0';
-
-	TASKDIALOGCONFIG config {};
-	config.cbSize = sizeof(TASKDIALOGCONFIG);
-	config.hwndParent = GetMsgBoxParent();
-	config.hInstance = g_hInstance;
-	config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
-	config.cxWidth = 200; // in dialog unit
-	config.pszWindowTitle = MAKEINTRESOURCE(IDS_APPTITLE);
-	config.pszContent = lpstrMessage;
-	// checkbox and verification text seems not center aligned
-	// config.pszVerificationText = MAKEINTRESOURCE(IDS_DONT_SHOW_AGAIN);
-	config.pszVerificationText = L"&Don't show this message again.";
-	config.dwCommonButtons = (uType == MB_YESNO) ? (TDCBF_YES_BUTTON | TDCBF_NO_BUTTON) : ((uType == MB_OKCANCEL) ? (TDCBF_OK_BUTTON | TDCBF_CANCEL_BUTTON) : TDCBF_OK_BUTTON);
-	HICON hMainIcon = nullptr;
-	if (icon != MB_ICONQUESTION) {
-		config.pszMainIcon = (icon == MB_ICONEXCLAMATION) ? TD_WARNING_ICON : TD_INFORMATION_ICON;
-	} else {
-		config.dwFlags |= TDF_USE_HICON_MAIN;
-		const UINT dpi = GetWindowDPI(config.hwndParent);
-		const int size = SystemMetricsForDpi(SM_CXICON, dpi);
-		LoadIconWithScaleDown(nullptr, IDI_QUESTION, size, size, &hMainIcon);
-		config.hMainIcon = hMainIcon ? hMainIcon : LoadIcon(nullptr, IDI_QUESTION); // old standard icon
-	}
-
-	int result = 0;
-	BOOL checked = FALSE;
-	const bool bDisableCheckBox = StrIsEmpty(lpstrSetting) || iMode == SuppressMmessage_Never;
-	MessageBeep(MB_ICONEXCLAMATION);
-	TaskDialogIndirect(&config, &result, nullptr, (bDisableCheckBox ? nullptr : &checked));
-	DestroyIcon(hMainIcon);
-	if (checked) {
-		IniSetBool(INI_SECTION_NAME_SUPPRESSED_MESSAGES, lpstrSetting, true);
-	}
-#endif // task dialog
 
 	return result;
 }
@@ -2999,29 +2634,9 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 			Registry_SetInt(hKey, L"UseFilter", 0);
 			RegDeleteValue(hKey, L"AppExecutionAliasRedirectPackages");
 			RegDeleteValue(hKey, L"AppExecutionAliasRedirect");
-#if 0
-			WCHAR num[2] = { L'0', L'\0' };
-			for (int index = 0; index < 3; index++, num[0]++) {
-#if 1
-				RegDeleteTree(hKey, num);
-#else
-				HKEY hSubKey;
-				status = Registry_CreateKey(hKey, num, &hSubKey);
-				if (status == ERROR_SUCCESS) {
-					Registry_SetInt(hSubKey, L"AppExecutionAliasRedirect", 1);
-					Registry_SetString(hSubKey, L"AppExecutionAliasRedirectPackages", L"*");
-					Registry_SetString(hSubKey, L"FilterFullPath", tchModule);
-					RegCloseKey(hSubKey);
-				}
-#endif
-			}
-#endif
 			RegCloseKey(hKey);
 		}
 	} else if (mask & SystemIntegration_RestoreNotepad) {
-#if 0
-		RegDeleteTree(HKEY_LOCAL_MACHINE, NP2RegSubKey_ReplaceNotepad);
-#else
 		// on Windows 11, all keys were created by the system, we should not delete them.
 		HKEY hKey;
 		const LSTATUS status = RegOpenKeyEx(HKEY_LOCAL_MACHINE, NP2RegSubKey_ReplaceNotepad, 0, KEY_WRITE | samDesired_WOW64_64KEY, &hKey);
@@ -3031,29 +2646,8 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 			Registry_SetInt(hKey, L"UseFilter", 1);
 			Registry_SetInt(hKey, L"AppExecutionAliasRedirect", 1);
 			Registry_SetString(hKey, L"AppExecutionAliasRedirectPackages", L"*");
-#if 0
-			GetWindowsDirectory(tchModule, COUNTOF(tchModule));
-			LPCWSTR const suffix[] = {
-				L"System32\\notepad.exe",
-				L"SysWOW64\\notepad.exe",
-				L"notepad.exe",
-			};
-			WCHAR num[2] = { L'0', L'\0' };
-			for (int index = 0; index < 3; index++, num[0]++) {
-				HKEY hSubKey;
-				status = RegOpenKeyEx(hKey, num, 0, KEY_WRITE, &hSubKey);
-				if (status == ERROR_SUCCESS) {
-					PathCombine(command, tchModule, suffix[index]);
-					Registry_SetInt(hSubKey, L"AppExecutionAliasRedirect", 1);
-					Registry_SetString(hSubKey, L"AppExecutionAliasRedirectPackages", L"*");
-					Registry_SetString(hSubKey, L"FilterFullPath", command);
-					RegCloseKey(hSubKey);
-				}
-			}
-#endif
 			RegCloseKey(hKey);
 		}
-#endif
 	}
 }
 

@@ -85,22 +85,6 @@ constexpr bool IsASpaceOrTab(int ch) noexcept {
 	return ch == ' ' || ch == '\t';
 }
 
-constexpr bool IsADigit(int ch) noexcept {
-	return ch >= '0' && ch <= '9';
-}
-
-constexpr bool IsOctalDigit(int ch) noexcept {
-	return ch >= '0' && ch <= '7';
-}
-
-constexpr bool IsLowerCase(int ch) noexcept {
-	return ch >= 'a' && ch <= 'z';
-}
-
-constexpr bool IsUpperCase(int ch) noexcept {
-	return ch >= 'A' && ch <= 'Z';
-}
-
 constexpr bool IsAlpha(int ch) noexcept {
 	return (ch >= 'a' && ch <= 'z')
 		|| (ch >= 'A' && ch <= 'Z');
@@ -579,11 +563,6 @@ constexpr bool StrStartsWith(const wchar_t *s, const wchar_t (&t)[N]) noexcept {
 #endif
 
 template <size_t N>
-constexpr bool StrEqualLen(const wchar_t *s, UINT len, const wchar_t (&t)[N]) noexcept {
-	return len == N - 1 && StrStartsWith(s, t);
-}
-
-template <size_t N>
 inline bool WcsStartsWith(const wchar_t *s, const wchar_t (&t)[N]) noexcept {
 	return wcsncmp(s, t, N - 1) == 0;
 }
@@ -668,11 +647,7 @@ void DebugPrintf(const char *fmt, ...) noexcept;
 #endif
 
 extern HINSTANCE g_hInstance;
-#if defined(NP2_ENABLE_APP_LOCALIZATION_DLL) && NP2_ENABLE_APP_LOCALIZATION_DLL
-extern HINSTANCE g_exeInstance;
-#else
 #define g_exeInstance	g_hInstance
-#endif
 extern HANDLE g_hDefaultHeap;
 #if _WIN32_WINNT < _WIN32_WINNT_WIN8
 extern DWORD g_uWinVer;
@@ -775,20 +750,10 @@ int SystemMetricsForDpi(int nIndex, UINT dpi) noexcept;
 BOOL AdjustWindowRectForDpi(LPRECT lpRect, DWORD dwStyle, DWORD dwExStyle, UINT dpi) noexcept;
 #endif
 
-constexpr DWORD GetIconIndexFlagsForDPI(UINT dpi) noexcept {
-	return (dpi >= NP2_LARGER_ICON_SIZE_DPI)
-			? (SHGFI_USEFILEATTRIBUTES | SHGFI_LARGEICON | SHGFI_SYSICONINDEX)
-			: (SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON | SHGFI_SYSICONINDEX);
-}
-
 constexpr DWORD GetIconHandleFlagsForDPI(UINT dpi) noexcept {
 	return (dpi >= NP2_LARGER_ICON_SIZE_DPI)
 			? (SHGFI_USEFILEATTRIBUTES | SHGFI_LARGEICON | SHGFI_ICON)
 			: (SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON | SHGFI_ICON);
-}
-
-inline DWORD GetCurrentIconIndexFlags() noexcept {
-	return GetIconIndexFlagsForDPI(g_uCurrentDPI);
 }
 
 inline DWORD GetCurrentIconHandleFlags() noexcept {
@@ -970,11 +935,6 @@ inline void WaitableTimer_Set(HANDLE timer, DWORD milliseconds) noexcept {
 	dueTime.QuadPart = -INT64_C(10*1000)*milliseconds; // convert to 100ns
 	SetWaitableTimer(timer, &dueTime, 0, nullptr, nullptr, FALSE);
 }
-inline HANDLE WaitableTimer_New(DWORD milliseconds) noexcept {
-	HANDLE timer = WaitableTimer_Create();
-	WaitableTimer_Set(timer, milliseconds);
-	return timer;
-}
 #define WaitableTimer_Continue(timer)	\
 	(WaitForSingleObject((timer), 0) != WAIT_OBJECT_0)
 
@@ -1065,9 +1025,6 @@ inline void ResizeDlg_Init(HWND hwnd, int *cxFrame, int *cyFrame, const DWORD *c
 inline void ResizeDlg_InitX(HWND hwnd, int *cxFrame, const DWORD *controlDefinition, DWORD controlCount) noexcept {
 	ResizeDlg_InitEx(hwnd, cxFrame, nullptr, controlDefinition, controlCount);
 }
-inline void ResizeDlg_InitY(HWND hwnd, int *cyFrame, const DWORD *controlDefinition, DWORD controlCount) noexcept {
-	ResizeDlg_InitEx(hwnd, nullptr, cyFrame, controlDefinition, controlCount);
-}
 inline void ResizeDlg_InitY2(HWND hwnd, int *cxFrame, int *cyFrame, const DWORD *controlDefinition, DWORD controlCount, UINT percent) noexcept {
 	ResizeDlg_InitEx(hwnd, cxFrame, cyFrame, controlDefinition, controlCount | (percent << 16));
 }
@@ -1119,21 +1076,6 @@ LRESULT SendWMSize(HWND hwnd) noexcept;
 bool IsCmdEnabled(HWND hwnd, UINT uId) noexcept;
 #define IsButtonChecked(hwnd, uId)	(IsDlgButtonChecked(hwnd, (uId)) == BST_CHECKED)
 INT GetCheckedRadioButton(HWND hwnd, int nIDFirstButton, int nIDLastButton) noexcept;
-
-inline void SendWMCommandOrBeep(HWND hwnd, UINT id) noexcept {
-	if (IsCmdEnabled(hwnd, id)) {
-		SendWMCommand(hwnd, id);
-	} else {
-		MessageBeep(MB_OK);
-	}
-}
-
-HMODULE LoadLocalizedResourceDLL(UINT lang, LPCWSTR dllName) noexcept;
-constexpr bool IsChineseTraditionalSubLang(UINT subLang) noexcept {
-	return subLang == SUBLANG_CHINESE_TRADITIONAL
-		|| subLang == SUBLANG_CHINESE_HONGKONG
-		|| subLang == SUBLANG_CHINESE_MACAU;
-}
 
 inline int GetString(UINT uID, LPWSTR lpBuffer, int cchBufferMax) noexcept {
 	return LoadString(g_hInstance, uID, lpBuffer, cchBufferMax);
