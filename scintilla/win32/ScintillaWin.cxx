@@ -1876,7 +1876,9 @@ Window::Cursor ScintillaWin::ContextCursor(Point pt) {
 	} else if (hoverIndicatorPos != Sci::invalidPosition) {
 		const Sci::Position pos = PositionFromLocation(pt, true, true);
 		if (pos != Sci::invalidPosition) {
-			return Window::Cursor::hand;
+			// Custom (SEA): URL hover keeps its underline but uses the standard Windows
+			// arrow cursor instead of a hand; plain text keeps the I-beam.
+			return Window::Cursor::arrow;
 		}
 	}
 	return Window::Cursor::text;
