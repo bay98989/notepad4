@@ -164,8 +164,6 @@ void OpenHelpLink(HWND hwnd, int cmd) noexcept {
 	case IDM_HELP_PROJECT_HOME:
 		link = VERSION_NEWPAGE_DISPLAY;
 		break;
-	case IDM_HELP_LATEST_RELEASE:
-		link = HELP_LINK_LATEST_RELEASE;
 		break;
 	}
 

@@ -2768,14 +2768,6 @@ void Style_SetLexerByLangIndex(int lang) noexcept {
 	case IDM_LEXER_SCILAB:
 		pLex = &lexMatlab;
 		break;
-
-	// Shell Script
-	case IDM_LEXER_BASH:
-	case IDM_LEXER_CSHELL:
-	case IDM_LEXER_M4:
-		pLex = &lexBash;
-		break;
-
 	// Visual Basic
 	case IDM_LEXER_VBNET:
 	case IDM_LEXER_VBA:

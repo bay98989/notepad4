@@ -272,7 +272,6 @@ bool	bResetFileWatching;
 static DWORD dwFileCheckInterval;
 static DWORD dwAutoReloadTimeout;
 unsigned int dwUrlThreshold;
-static EscFunction iEscFunction;
 
 static void LoadRunToolsSettings() noexcept;
 static bool SaveRunToolsSettings() noexcept;
@@ -2601,11 +2600,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_RELOADNOFILEVARS,
 		CMD_RELOADOEM,
 		CMD_RELOADUTF8,
-		IDM_FILE_ADDTOFAV,
-		IDM_FILE_LAUNCH,
-		IDM_FILE_PROPERTIES,
-		IDM_FILE_REVERT,
-		IDM_RECODE_SELECT,
 	};
 	for (unsigned k = 0; k < COUNTOF(menuRequiresPath); k++) {
 		EnableCmd(hmenu, menuRequiresPath[k], hasPath);
@@ -2615,7 +2609,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	EnableCmd(hmenu, IDM_FILE_SAVE, changed);
 #if defined(_WIN64)
 #endif
-	CheckCmd(hmenu, IDM_FILE_READONLY_MODE, bReadOnlyMode);
 
 	int i = IDM_ENCODING_ANSI - 1;
 	if (iCurrentEncoding <= CPI_UTF8SIGN) {
@@ -2631,13 +2624,11 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	i = IDM_LINEENDINGS_CRLF + iCurrentEOLMode;
 	CheckMenuRadioItem(hmenu, IDM_LINEENDINGS_CRLF, IDM_LINEENDINGS_LF, i, MF_BYCOMMAND);
 
-	EnableCmd(hmenu, IDM_FILE_RECENT, (mruFile.iSize > 0));
 
 	EnableCmd(hmenu, IDM_EDIT_UNDO, SciCall_CanUndo());
 	EnableCmd(hmenu, IDM_EDIT_REDO, SciCall_CanRedo());
 
 	OpenClipboard(hwnd);
-	EnableCmd(hmenu, IDM_EDIT_CLEARCLIPBOARD, CountClipboardFormats());
 	CloseClipboard();
 
 	const bool nonEmpty = SciCall_GetLength() != 0;
@@ -2654,30 +2645,15 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_TIMESTAMPS,
 		IDM_EDIT_COMPLETEWORD,
 		IDM_EDIT_COPY,
-		IDM_EDIT_COPYALL,
 		IDM_EDIT_CUT,
 		IDM_EDIT_DELETE,
-		IDM_EDIT_DELETELINELEFT,
-		IDM_EDIT_DELETELINERIGHT,
 		IDM_EDIT_FIND,
 		IDM_EDIT_FINDMATCHINGBRACE,
 		IDM_EDIT_FINDNEXT,
 		IDM_EDIT_FINDPREV,
-		IDM_EDIT_GOTOLINE,
-		IDM_EDIT_GOTO_BLOCK_END,
-		IDM_EDIT_GOTO_BLOCK_START,
-		IDM_EDIT_GOTO_NEXT_BLOCK,
-		IDM_EDIT_GOTO_NEXT_BLOCK,
-		IDM_EDIT_GOTO_NEXT_SIBLING_BLOCK,
-		IDM_EDIT_GOTO_PREVIOUS_BLOCK,
-		IDM_EDIT_GOTO_PREV_SIBLING_BLOCK,
 		IDM_EDIT_REPLACE,
 		IDM_EDIT_REPLACENEXT,
-		IDM_EDIT_SAVEFIND,
 		IDM_EDIT_SELECTALL,
-		IDM_EDIT_SELECTLINE,
-		IDM_EDIT_SELECTLINE_BLOCK,
-		IDM_EDIT_SELECTWORD,
 		IDM_EDIT_SELTOMATCHINGBRACE,
 		IDM_EDIT_SELTONEXT,
 		IDM_EDIT_SELTOPREV,
@@ -2688,8 +2664,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 
 	const bool hasSel = !SciCall_IsSelectionEmpty();
 	static const uint16_t menuRequiresSelection[] = {
-		// IDM_EDIT_COPY_BINARY,
-		// IDM_EDIT_CUT_BINARY,
 		CMD_CUSTOM_ACTION1,
 		CMD_CUSTOM_ACTION2,
 		CMD_JUMP2SELEND,
@@ -2699,9 +2673,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_ONLINE_SEARCH_WIKI,
 		CMD_CALCULATE_EXPR,
 		CMD_EVALUATE_JS_EXPR,
-		IDM_EDIT_BASE64_DECODE_AS_HEX,
-		IDM_EDIT_BASE64_ENCODE,
-		IDM_EDIT_CHAR2HEX,
 		IDM_EDIT_COLUMNWRAP,
 		IDM_EDIT_CONVERTLOWERCASE,
 		IDM_EDIT_CONVERTSPACES,
@@ -2709,30 +2680,12 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		IDM_EDIT_CONVERTTABS,
 		IDM_EDIT_CONVERTTABS2,
 		IDM_EDIT_CONVERTUPPERCASE,
-		IDM_EDIT_COPYADD,
-		IDM_EDIT_COPYRTF,
-		IDM_EDIT_ESCAPECCHARS,
-		IDM_EDIT_HEX2CHAR,
 		IDM_EDIT_INVERTCASE,
 		IDM_EDIT_JOINLINES,
 		IDM_EDIT_JOINLINESEX,
-		IDM_EDIT_MAP_FULLWIDTH,
-		IDM_EDIT_MAP_HALFWIDTH,
-		IDM_EDIT_MAP_SIMPLIFIED_CHINESE,
-		IDM_EDIT_MAP_TRADITIONAL_CHINESE,
-		IDM_EDIT_NUM2BIN,
 		IDM_EDIT_NUM2DEC,
 		IDM_EDIT_NUM2HEX,
-		IDM_EDIT_NUM2OCT,
-		IDM_EDIT_SENTENCECASE,
 		IDM_EDIT_SPLITLINES,
-		IDM_EDIT_TITLECASE,
-		IDM_EDIT_UNESCAPECCHARS,
-		IDM_EDIT_URLCOMPONENTENCODE,
-		IDM_EDIT_URLDECODE,
-		IDM_EDIT_URLENCODE,
-		IDM_EDIT_XHTML_ESCAPE_CHAR,
-		IDM_EDIT_XHTML_UNESCAPE_CHAR,
 	};
 	for (unsigned k = 0; k < COUNTOF(menuRequiresSelection); k++) {
 		EnableCmd(hmenu, menuRequiresSelection[k], hasSel);
@@ -2740,8 +2693,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 
 	const bool canPaste = SciCall_CanPaste();
 	EnableCmd(hmenu, IDM_EDIT_PASTE, canPaste);
-	//EnableCmd(hmenu, IDM_EDIT_PASTE_BINARY, canPaste);
-	EnableCmd(hmenu, IDM_EDIT_SWAP, hasSel || canPaste);
 
 	// 「列编辑」子菜单全部要求矩形选区
 	const bool rectSel = SciCall_IsRectangularSelection();
@@ -2753,10 +2704,8 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 
 	i = EditGetSelectedLineCount() > 1;
 	EnableCmd(hmenu, IDM_EDIT_SORTLINES, i);
-	EnableCmd(hmenu, IDM_EDIT_REMOVEDUPLICATELINE, i);
 
 	i = pLexCurrent->lexerAttr;
-	EnableCmd(hmenu, IDM_EDIT_CODE_COMPRESS, (i & LexerAttr_CodePretty));
 	DisableCmd(hmenu, IDM_EDIT_LINECOMMENT, (i & LexerAttr_NoLineComment));
 	DisableCmd(hmenu, IDM_EDIT_STREAMCOMMENT, (i & LexerAttr_NoBlockComment));
 
@@ -2774,12 +2723,9 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	CheckMenuRadioItem(hmenu, IDM_VIEW_CARET_STYLE_BLOCK, IDM_VIEW_CARET_STYLE_WIDTH3, i, MF_BYCOMMAND);
 	CheckCmd(hmenu, IDM_VIEW_CARET_STYLE_NOBLINK, iCaretBlinkPeriod == 0);
 	UncheckCmd(hmenu, IDM_VIEW_CARET_STYLE_SELECTION, bBlockCaretOutSelection);
-	CheckCmd(hmenu, IDM_VIEW_LONGLINEMARKER, bMarkLongLines);
 	CheckCmd(hmenu, IDM_VIEW_TABSASSPACES, fvCurFile.bTabsAsSpaces);
-	CheckCmd(hmenu, IDM_VIEW_SHOWINDENTGUIDES, bShowIndentGuides);
 	CheckCmd(hmenu, IDM_VIEW_LINENUMBERS, bShowLineNumbers);
 	CheckCmd(hmenu, IDM_VIEW_MARGIN, bShowBookmarkMargin);
-	CheckCmd(hmenu, IDM_SET_MULTIPLE_SELECTION, iSelectOption & SelectOption_EnableMultipleSelection);
 	i = IDM_LINE_SELECTION_MODE_NONE + iLineSelectionMode;
 
 	UncheckCmd(hmenu, IDM_VIEW_MARKOCCURRENCES_OFF, bMarkOccurrences & MarkOccurrences_Enable);
@@ -2802,7 +2748,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 	CheckCmd(hmenu, IDM_VIEW_USE_LARGE_TOOLBAR, iAutoScaleToolbar > USER_DEFAULT_SCREEN_DPI);
 #endif
 	CheckCmd(hmenu, IDM_VIEW_STATUSBAR, bShowStatusbar);
-	CheckCmd(hmenu, IDM_VIEW_FULLSCREEN_ON_START, iFullScreenMode & FullScreenMode_OnStartup);
 
 	CheckCmd(hmenu, IDM_VIEW_MATCHBRACES, bMatchBraces);
 	CheckCmd(hmenu, IDM_VIEW_HIGHLIGHTCURRENT_BLOCK, bHighlightCurrentBlock);
@@ -2812,7 +2757,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 
 	CheckCmd(hmenu, IDM_VIEW_SINGLEFILEINSTANCE, bSingleFileInstance);
 	CheckCmd(hmenu, IDM_VIEW_ALWAYSONTOP, IsTopMost());
-	CheckCmd(hmenu, IDM_VIEW_TRANSPARENT, bTransparentMode == TransparentMode_Always);
 	i = IDM_VIEW_SCROLLPASTLASTLINE_ONE + iEndAtLastLine;
 
 	// Rendering Technology
@@ -3788,25 +3732,15 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		{ IDT_EDIT_MOVELINEDOWN,		IDM_EDIT_MOVELINEDOWN },
 		{ IDT_EDIT_JOINLINES,			IDM_EDIT_JOINLINES },
 		{ IDT_EDIT_SORTLINES,			IDM_EDIT_SORTLINES },
-		{ IDT_EDIT_TRIMLINES,			IDM_EDIT_TRIMLINES },
-		{ IDT_EDIT_REMOVEBLANKLINES,	IDM_EDIT_REMOVEBLANKLINES },
 		{ IDT_EDIT_CONVERTUPPERCASE,	IDM_EDIT_CONVERTUPPERCASE },
 		{ IDT_EDIT_CONVERTLOWERCASE,	IDM_EDIT_CONVERTLOWERCASE },
 		{ IDT_EDIT_INSERT_SHORTDATE,	IDM_EDIT_INSERT_SHORTDATE },
 		{ IDT_EDIT_FINDNEXT,			IDM_EDIT_FINDNEXT },
-		{ IDT_EDIT_GOTOLINE,			IDM_EDIT_GOTOLINE },
 		{ IDT_EDIT_FINDMATCHINGBRACE,	IDM_EDIT_FINDMATCHINGBRACE },
-		{ IDT_FILE_OPENWITH,			IDM_FILE_OPENWITH },
-		{ IDT_FILE_RUN,					IDM_FILE_RUN },
-		{ IDT_FILE_RECENT,				IDM_FILE_RECENT },
-		{ IDT_FILE_PROPERTIES,			IDM_FILE_PROPERTIES },
 		{ IDT_VIEW_RESETZOOM,			IDM_VIEW_RESETZOOM },
 		{ IDT_VIEW_LINENUMBERS,			IDM_VIEW_LINENUMBERS },
 		{ IDT_VIEW_SHOWWHITESPACE,		IDM_VIEW_SHOWWHITESPACE },
 		{ IDT_VIEW_SHOWEOLS,			IDM_VIEW_SHOWEOLS },
-		{ IDT_VIEW_SHOWINDENTGUIDES,	IDM_VIEW_SHOWINDENTGUIDES },
-		{ IDT_VIEW_LONGLINEMARKER,		IDM_VIEW_LONGLINEMARKER },
-		{ IDT_VIEW_TOGGLE_FULLSCREEN,	IDM_VIEW_TOGGLE_FULLSCREEN },
 	};
 	for (const auto &fwd : tbForward) {
 		if (LOWORD(wParam) == fwd.idt) {
@@ -3837,17 +3771,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		FileLoad(FileLoadFlag_Default, L"");
 		break;
 
-	case IDM_FILE_REVERT:
-		if (StrNotEmpty(szCurFile)) {
-			if (IsDocumentModified() && MsgBoxWarn(MB_OKCANCEL, IDS_ASK_REVERT) != IDOK) {
-				return 0;
-			}
-
-			iWeakSrcEncoding = iCurrentEncoding;
-			FileLoad(static_cast<FileLoadFlag>(FileLoadFlag_DontSave | FileLoadFlag_Reload), szCurFile);
-		}
-		break;
-
 	case IDT_FILE_SAVE:
 	case IDM_FILE_SAVE:
 		FileSave(FileSaveFlag_SaveAlways);
@@ -3859,28 +3782,16 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 	case IDT_FILE_SAVECOPY:
-	case IDM_FILE_SAVECOPY:
 		FileSave(static_cast<FileSaveFlag>(FileSaveFlag_SaveAlways | FileSaveFlag_SaveAs | FileSaveFlag_SaveCopy));
 		break;
 
-	case IDM_FILE_READONLY_MODE:
-		bReadOnlyMode = !bReadOnlyMode;
-		SciCall_SetReadOnly(bReadOnlyMode);
-		UpdateWindowTitle();
-		break;
-
 	case IDT_FILE_BROWSE:
-	case IDM_FILE_BROWSE:
 		TryBrowseFile(hwnd, szCurFile, true);
 		break;
 
-	case IDM_FILE_NEWWINDOW:
-	case IDM_FILE_NEWWINDOW2:
 	case IDT_FILE_NEWWINDOW:
-
-	case IDM_FILE_RESTART: {   ///
-		const bool emptyWind = LOWORD(wParam) == IDM_FILE_NEWWINDOW || LOWORD(wParam) == IDT_FILE_NEWWINDOW;
-		//const bool emptyWind = LOWORD(wParam) == IDM_FILE_NEWWINDOW;
+	{
+		const bool emptyWind = LOWORD(wParam) == IDT_FILE_NEWWINDOW;
 		if (!emptyWind && bSaveBeforeRunningTools && !FileSave(FileSaveFlag_Ask)) {
 
 
@@ -3905,11 +3816,8 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		sei.lpDirectory = g_wchWorkingDirectory;
 		sei.nShow = SW_SHOWNORMAL;
 
-		const BOOL result = ShellExecuteEx(&sei);
+		ShellExecuteEx(&sei);
 		NP2HeapFree(szParameters);
-		if (result && LOWORD(wParam) == IDM_FILE_RESTART) {
-			DestroyWindow(hwnd);
-		}
 	}
 	break;
 
@@ -3922,50 +3830,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 			//IDM_RUN_TOOL_1；
 			return MsgCommand(hwnd, IDM_RUN_TOOL_1, 0);
 		}
-	case IDM_FILE_LAUNCH: {
-		if (StrIsEmpty(szCurFile)) {
-			break;
-		}
-
-		if (bSaveBeforeRunningTools && !FileSave(FileSaveFlag_Ask)) {
-			break;
-		}
-
-		WCHAR wchDirectory[MAX_PATH] = L"";
-		if (StrNotEmpty(szCurFile)) {
-			lstrcpy(wchDirectory, szCurFile);
-			PathRemoveFileSpec(wchDirectory);
-		}
-
-		SHELLEXECUTEINFO sei;
-		memset(&sei, 0, sizeof(SHELLEXECUTEINFO));
-
-		sei.cbSize = sizeof(SHELLEXECUTEINFO);
-		sei.fMask = 0;
-		sei.hwnd = hwnd;
-		sei.lpVerb = nullptr;
-		sei.lpFile = szCurFile;
-		sei.lpParameters = nullptr;
-		sei.lpDirectory = wchDirectory;
-		sei.nShow = SW_SHOWNORMAL;
-
-		ShellExecuteEx(&sei);
-	}
-	break;
-
-	case IDM_FILE_RUN: {
-		if (bSaveBeforeRunningTools && !FileSave(FileSaveFlag_Ask)) {
-			break;
-		}
-
-		WCHAR tchCmdLine[MAX_PATH + 4];
-		lstrcpy(tchCmdLine, szCurFile);
-		PathQuoteSpaces(tchCmdLine);
-
-		RunDlg(hwnd, tchCmdLine);
-	}
-	break;
-
 	case IDM_RUN_TOOLS_CONFIG:
 		if (RunToolsConfigDlg(hwnd, runTools, &runToolsCount)) {
 			if (!SaveRunToolsSettings()) {
@@ -3988,13 +3852,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	case IDM_RUN_TOOL_9:
 	case IDM_RUN_TOOL_10:
 		// 命令已在函数开头的运行工具命令段统一分发（1..32），不应到达这里
-		break;
-
-	case IDM_FILE_OPENWITH:
-		if (bSaveBeforeRunningTools && !FileSave(FileSaveFlag_Ask)) {
-			break;
-		}
-		OpenWithDlg(hwnd, szCurFile);
 		break;
 
 	case IDM_FILE_PAGESETUP:
@@ -4024,27 +3881,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	}
 	break;
 
-	case IDM_FILE_PROPERTIES: {
-		if (StrIsEmpty(szCurFile)) {
-			break;
-		}
-
-		SHELLEXECUTEINFO sei;
-		memset(&sei, 0, sizeof(SHELLEXECUTEINFO));
-
-		sei.cbSize = sizeof(SHELLEXECUTEINFO);
-		sei.fMask = SEE_MASK_INVOKEIDLIST;
-		sei.hwnd = hwnd;
-		sei.lpVerb = L"properties";
-		sei.lpFile = szCurFile;
-		sei.nShow = SW_SHOWNORMAL;
-
-		ShellExecuteEx(&sei);
-	}
-	break;
-
 	case IDT_FILE_OPENFAV:
-	case IDM_FILE_OPENFAV:
 		if (FileSave(FileSaveFlag_Ask)) {
 			WCHAR tchSelItem[MAX_PATH];
 
@@ -4064,40 +3901,10 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 	case IDT_FILE_ADDTOFAV:
-	case IDM_FILE_ADDTOFAV:
 		if (StrNotEmpty(szCurFile)) {
 			SHFILEINFO shfi;
 			SHGetFileInfo2(szCurFile, 0, &shfi, sizeof(SHFILEINFO), SHGFI_DISPLAYNAME);
 			AddToFavDlg(hwnd, shfi.szDisplayName, szCurFile);
-		}
-		break;
-
-	case IDM_FILE_MANAGEFAV: {
-		SHELLEXECUTEINFO sei;
-		memset(&sei, 0, sizeof(SHELLEXECUTEINFO));
-
-		sei.cbSize = sizeof(SHELLEXECUTEINFO);
-		sei.fMask = 0;
-		sei.hwnd = hwnd;
-		sei.lpVerb = L"open";
-		sei.lpFile = tchFavoritesDir;
-		sei.lpParameters = nullptr;
-		sei.lpDirectory = nullptr;
-		sei.nShow = SW_SHOWNORMAL;
-
-		// Run favorites directory
-		ShellExecuteEx(&sei);
-	}
-	break;
-
-	case IDM_FILE_RECENT:
-		if (mruFile.iSize > 0) {
-			if (FileSave(FileSaveFlag_Ask)) {
-				WCHAR tchFile[MAX_PATH];
-				if (FileMRUDlg(hwnd, tchFile)) {
-					FileLoad(FileLoadFlag_DontSave, tchFile);
-				}
-			}
 		}
 		break;
 
@@ -4107,8 +3914,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 	case IDM_ENCODING_ANSI:
-	case IDM_ENCODING_UNICODE:
-	case IDM_ENCODING_UNICODEREV:
 	case IDM_ENCODING_UTF8:
 	case IDM_ENCODING_UTF8SIGN:
 	case IDM_ENCODING_SELECT: {
@@ -4148,43 +3953,9 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	}
 	break;
 
-	case IDM_RECODE_SELECT:
-		if (StrNotEmpty(szCurFile)) {
-			int iNewEncoding = iCurrentEncoding;
-			if (iNewEncoding < CPI_UTF7) {
-				constexpr UINT mask = ((CPI_NONE + 1) << 4*CPI_DEFAULT) // unknown encoding
-					| ((CPI_OEM + 1) << 4*CPI_OEM)
-					| ((CPI_UNICODE + 1) << 4*CPI_UNICODEBOM)
-					| ((CPI_UNICODEBE + 1) << 4*CPI_UNICODEBEBOM)
-					| ((CPI_UNICODE + 1) << 4*CPI_UNICODE)
-					| ((CPI_UNICODEBE + 1) << 4*CPI_UNICODEBE)
-					| ((CPI_UTF8 + 1) << 4*CPI_UTF8)
-					| ((CPI_UTF8 + 1) << 4*CPI_UTF8SIGN);
-				iNewEncoding = ((mask >> (4*iNewEncoding)) & 15) - 1;
-			}
-
-			if (IsDocumentModified() && MsgBoxWarn(MB_OKCANCEL, IDS_ASK_RECODE) != IDOK) {
-				return 0;
-			}
-
-			if (SelectEncodingDlg(hwnd, &iNewEncoding, IDS_SELRECT_RELOAD_ENCODING)) {
-				iSrcEncoding = iNewEncoding;
-				FileLoad(static_cast<FileLoadFlag>(FileLoadFlag_DontSave | FileLoadFlag_Reload), szCurFile);
-			}
-		}
-		break;
-
 	case IDM_ENCODING_SETDEFAULT:
 		SelectDefEncodingDlg(hwnd);
 		break;
-
-	case IDM_LINEENDINGS_CRLF:
-	case IDM_LINEENDINGS_LF:
-	case IDM_LINEENDINGS_CR: {
-		const int iNewEOLMode = LOWORD(wParam) - IDM_LINEENDINGS_CRLF;
-		ConvertLineEndings(iNewEOLMode);
-	}
-	break;
 
 	case IDT_EDIT_UNDO:
 	case IDM_EDIT_UNDO:
@@ -4212,7 +3983,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 		break;
 
-	//case IDM_EDIT_CUT_BINARY:
 	//	bLastCopyFromMe = true;
 	//	SciCall_Cut(true);
 	//	break;
@@ -4228,58 +3998,14 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		UpdateToolbar();
 		break;
 
-	//case IDM_EDIT_COPY_BINARY:
 	//	bLastCopyFromMe = true;
 	//	SciCall_Copy(true);
 	//	UpdateToolbar();
 	//	break;
 
-	case IDM_EDIT_COPYALL:
-		bLastCopyFromMe = true;
-		SciCall_CopyRange(0, SciCall_GetLength());
-		UpdateToolbar();
-		break;
-
-	case IDM_EDIT_COPYADD:
-		bLastCopyFromMe = true;
-		EditCopyAppend(hwndEdit);
-		UpdateToolbar();
-		break;
-
 	case IDT_EDIT_PASTE:
 	case IDM_EDIT_PASTE:
-	//case IDM_EDIT_PASTE_BINARY:
-		SciCall_Paste(LOWORD(wParam) == IDM_EDIT_PASTE_BINARY);
-		break;
-
-	case IDM_EDIT_SWAP:
-		if (SciCall_IsSelectionEmpty()) {
-			const Sci_Position iPos = SciCall_GetCurrentPos();
-			SciCall_Paste(false);
-			const Sci_Position iNewPos = SciCall_GetCurrentPos();
-			SciCall_SetSel(iPos, iNewPos);
-			SendWMCommand(hwnd, IDM_EDIT_CLEARCLIPBOARD);
-		} else {
-			UINT len = 0;
-			char *pClip = EditGetClipboardText(len);
-			if (pClip == nullptr) {
-				break;
-			}
-			bLastCopyFromMe = true;
-			Sci_Position iPos = SciCall_GetCurrentPos();
-			Sci_Position iAnchor = SciCall_GetAnchor();
-			SciCall_BeginUndoAction();
-			SciCall_Cut(false);
-			SciCall_ReplaceSel(pClip);
-			NP2HeapFree(pClip);
-			if (iPos > iAnchor) {
-				iPos = iAnchor + len;
-			} else {
-				iAnchor = iPos + len;
-			}
-			SciCall_SetSel(iAnchor, iPos);
-			SciCall_EndUndoAction();
-		}
+		SciCall_Paste(false);
 		break;
 
 	case IDT_EDIT_DELETE:
@@ -4287,27 +4013,8 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		SciCall_Clear();
 		break;
 
-	case IDM_EDIT_CLEARCLIPBOARD:
-		if (OpenClipboard(hwnd)) {
-			if (CountClipboardFormats() > 0) {
-				EmptyClipboard();
-				UpdateToolbar();
-			}
-			CloseClipboard();
-		}
-		break;
-
 	case IDM_EDIT_SELECTALL:
 		SciCall_SelectAll();
-		break;
-
-	case IDM_EDIT_SELECTWORD:
-		EditSelectWord();
-		break;
-
-	case IDM_EDIT_SELECTLINE:
-	case IDM_EDIT_SELECTLINE_BLOCK:
-		EditSelectLines(LOWORD(wParam) == IDM_EDIT_SELECTLINE_BLOCK, iLineSelectionMode & LineSelectionMode_VisualStudio);
 		break;
 
 	case IDM_EDIT_MOVELINEUP:
@@ -4326,11 +4033,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		SciCall_LineDuplicate();
 		break;
 
-	case IDM_EDIT_REMOVEDUPLICATELINE:
-		BeginWaitCursor();
-		EditSortLines(static_cast<EditSortFlag>(EditSortFlag_DontSort | ((LOWORD(wParam) == IDM_EDIT_REMOVEDUPLICATELINE) ? EditSortFlag_RemoveDuplicate : EditSortFlag_MergeDuplicate)));
-		EndWaitCursor();
-		break;
 
 	case IDM_EDIT_CUTLINE:
 		bLastCopyFromMe = true;
@@ -4347,65 +4049,12 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		SciCall_LineDelete();
 		break;
 
-	case IDM_EDIT_DELETELINELEFT:
-		SciCall_DelLineLeft();
-		break;
-
-	case IDM_EDIT_DELETELINERIGHT:
-		SciCall_DelLineRight();
-		break;
-
 	case IDM_EDIT_UNINDENT:
 		SciCall_LineDedent();
 		break;
 
 	case IDM_EDIT_INDENT:
 		SciCall_LineIndent();
-		break;
-
-	case IDM_EDIT_ENCLOSESELECTION:
-		EditEncloseSelectionDlg(hwnd);
-		break;
-
-	case IDM_EDIT_SELECTIONDUPLICATE:
-		SciCall_SelectionDuplicate();
-		break;
-
-	case IDM_EDIT_PADWITHSPACES:
-		BeginWaitCursor();
-		EditPadWithSpaces(false, false);
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_STRIP1STCHAR:
-		BeginWaitCursor();
-		EditStripFirstCharacter();
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_STRIPLASTCHAR:
-		BeginWaitCursor();
-		EditStripLastCharacter();
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_TRIMLINES:
-		BeginWaitCursor();
-		EditStripTrailingBlanks(false);
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_COMPRESSWS:
-		BeginWaitCursor();
-		EditCompressSpaces();
-		EndWaitCursor();
-		break;
-
-	case IDM_EDIT_MERGEBLANKLINES:
-	case IDM_EDIT_REMOVEBLANKLINES:
-		BeginWaitCursor();
-		EditRemoveBlankLines(LOWORD(wParam) == IDM_EDIT_MERGEBLANKLINES);
-		EndWaitCursor();
 		break;
 
 	case IDM_EDIT_MODIFYLINES:
@@ -4484,19 +4133,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		EndWaitCursor();
 		break;
 
-	case IDM_EDIT_CHAR2HEX:
-	case IDM_EDIT_HEX2CHAR:
-	case IDM_EDIT_ESCAPECCHARS:
-	case IDM_EDIT_UNESCAPECCHARS:
-	case IDM_EDIT_XHTML_ESCAPE_CHAR:
-	case IDM_EDIT_XHTML_UNESCAPE_CHAR:
 	case IDM_EDIT_INVERTCASE:
-	case IDM_EDIT_TITLECASE:
-	case IDM_EDIT_SENTENCECASE:
-	case IDM_EDIT_MAP_FULLWIDTH:
-	case IDM_EDIT_MAP_HALFWIDTH:
-	case IDM_EDIT_MAP_SIMPLIFIED_CHINESE:
-	case IDM_EDIT_MAP_TRADITIONAL_CHINESE:
 		BeginWaitCursor();
 		SciCall_CustomCaseMapping(LOWORD(wParam));
 		EndWaitCursor();
@@ -4515,38 +4152,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		EditSpacesToTabs(fvCurFile.iTabWidth, LOWORD(wParam) == IDM_EDIT_CONVERTSPACES2);
 		EndWaitCursor();
 		break;
-
-	case IDM_EDIT_INSERT_XMLTAG:
-		EditInsertTagDlg(hwnd);
-		break;
-
-	case IDM_INSERT_UNICODE_LRM:
-		EditInsertUnicodeControlCharacter(LOWORD(wParam));
-		break;
-
-	case IDM_EDIT_INSERT_ENCODING: {
-		char msz[40] = {'\0'};
-		const char *enc = mEncoding[iCurrentEncoding].pszParseNames;
-		const char *sep = strchr(enc, ',');
-		if (sep != nullptr) {
-			strncpy(msz, enc, min<size_t>(sep - enc, COUNTOF(msz) - 1));
-		} else {
-			WideCharToMultiByte(CP_UTF8, 0, cachedStatusItem.pszEncoding, -1, msz, COUNTOF(msz), nullptr, nullptr);
-		}
-		if (pLexCurrent->iLexer == SCLEX_PYTHON || pLexCurrent->iLexer == SCLEX_RUBY) {
-			const Sci_Position iCurrentPos = SciCall_GetCurrentPos();
-			const Sci_Line iCurLine = SciCall_LineFromPosition(iCurrentPos);
-			const Sci_Position iCurrentLinePos = iCurrentPos - SciCall_PositionFromLine(iCurLine);
-			if (iCurLine < 2 && iCurrentLinePos == 0) {
-				char cmsz[128];
-				sprintf(cmsz, "#-*- coding: %s -*-", msz);
-				SciCall_ReplaceSel(cmsz);
-				break;
-			}
-		}
-		SciCall_ReplaceSel(msz);
-	}
-	break;
 
 	case IDM_EDIT_INSERT_SHORTDATE:
 	case IDM_EDIT_INSERT_LONGDATE:
@@ -4570,8 +4175,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 	// https://www.frenk.com/2009/12/convert-filetime-to-unix-timestamp/
 	case CMD_INSERTFILENAME_NOEXT:
-	case IDM_EDIT_INSERT_FILENAME:
-	case IDM_EDIT_INSERT_PATHNAME:
 	case CMD_COPYFILENAME_NOEXT:
 	case CMD_COPYFILENAME:
 	case CMD_COPYPATHNAME: {
@@ -4581,7 +4184,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 		const int cmd = LOWORD(wParam);
 		if (StrNotEmpty(szCurFile)) {
-			if (cmd == IDM_EDIT_INSERT_FILENAME || cmd == CMD_COPYFILENAME || cmd == CMD_INSERTFILENAME_NOEXT || cmd == CMD_COPYFILENAME_NOEXT) {
+			if (cmd == CMD_COPYFILENAME || cmd == CMD_INSERTFILENAME_NOEXT || cmd == CMD_COPYFILENAME_NOEXT) {
 				SHGetFileInfo2(szCurFile, 0, &shfi, sizeof(SHFILEINFO), SHGFI_DISPLAYNAME);
 				pszInsert = shfi.szDisplayName;
 			} else {
@@ -4616,38 +4219,13 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		EditToggleCommentBlock(false);
 		break;
 
-	case IDM_EDIT_URLENCODE:
-	case IDM_EDIT_URLCOMPONENTENCODE:
-		EditURLEncode(LOWORD(wParam) == IDM_EDIT_URLCOMPONENTENCODE);
-		break;
 
-	case IDM_EDIT_URLDECODE:
-		EditURLDecode();
-		break;
 
-	case IDM_EDIT_COPYRTF:
-	case IDM_EDIT_CODE_COMPRESS:
-		BeginWaitCursor();
-		EditFormatCode(LOWORD(wParam));
-		EndWaitCursor();
-		break;
 
-	case IDM_EDIT_BASE64_ENCODE:
-		BeginWaitCursor();
-		EditBase64Encode(static_cast<Base64EncodingFlag>(LOWORD(wParam) - IDM_EDIT_BASE64_ENCODE));
-		EndWaitCursor();
-		break;
 
-	case IDM_EDIT_BASE64_DECODE_AS_HEX:
-		BeginWaitCursor();
-		EditBase64Decode(LOWORD(wParam) == IDM_EDIT_BASE64_DECODE_AS_HEX);
-		EndWaitCursor();
-		break;
 
 	case IDM_EDIT_NUM2HEX:
 	case IDM_EDIT_NUM2DEC:
-	case IDM_EDIT_NUM2BIN:
-	case IDM_EDIT_NUM2OCT:
 		EditConvertNumRadix(LOWORD(wParam));
 		break;
 
@@ -4759,7 +4337,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 
 		if (!efrData.HasFindText() && LOWORD(wParam) != IDM_EDIT_REPLACENEXT) {
-			EditSaveSelectionAsFindText(efrData, IDM_EDIT_SAVEFIND, false);
+			EditSaveSelectionAsFindText(efrData, 0, false);
 			if (!efrData.HasFindText()) {
 				SendWMCommand(hwnd, IDM_EDIT_FIND);
 				break;
@@ -4795,23 +4373,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 	case IDM_EDIT_COMPLETEWORD:
 		EditCompleteWord(AutoCompleteCondition_Normal, true);
-		break;
-
-	case IDM_EDIT_GOTOLINE:
-		EditLineNumDlg(hwndEdit);
-		break;
-
-	//case IDM_EDIT_NAVIGATE_BACKWARD:
-	//case IDM_EDIT_NAVIGATE_FORWARD:
-	//	break;
-
-	case IDM_EDIT_GOTO_BLOCK_START:
-	case IDM_EDIT_GOTO_BLOCK_END:
-	case IDM_EDIT_GOTO_PREVIOUS_BLOCK:
-	case IDM_EDIT_GOTO_NEXT_BLOCK:
-	case IDM_EDIT_GOTO_PREV_SIBLING_BLOCK:
-	case IDM_EDIT_GOTO_NEXT_SIBLING_BLOCK:
-		EditGotoBlock(LOWORD(wParam));
 		break;
 
 	case IDT_VIEW_SCHEME:
@@ -4856,16 +4417,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 		break;
 
-	case IDM_VIEW_LONGLINEMARKER:
-		bMarkLongLines = !bMarkLongLines;
-		if (bMarkLongLines) {
-			SciCall_SetEdgeMode((iLongLineMode == EDGE_LINE) ? EDGE_LINE : EDGE_BACKGROUND);
-			Style_SetLongLineColors();
-		} else {
-			SciCall_SetEdgeMode(EDGE_NONE);
-		}
-		break;
-
 	case IDM_VIEW_LONGLINESETTINGS:
 		if (LongLineSettingsDlg(hwnd)) {
 			bMarkLongLines = true;
@@ -4887,11 +4438,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 		break;
 
-	case IDM_VIEW_SHOWINDENTGUIDES:
-		bShowIndentGuides = !bShowIndentGuides;
-		Style_SetIndentGuides(bShowIndentGuides);
-		break;
-
 	case IDM_VIEW_LINENUMBERS:
 		bShowLineNumbers = !bShowLineNumbers;
 		UpdateLineNumberWidth();
@@ -4901,28 +4447,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		bShowBookmarkMargin = !bShowBookmarkMargin;
 		UpdateBookmarkMarginWidth();
 		Style_SetBookmark();
-		break;
-
-	case IDM_SET_MULTIPLE_SELECTION:
-	{
-		const int option = 1 << (LOWORD(wParam) - IDM_SET_MULTIPLE_SELECTION);
-		if (iSelectOption & option) {
-			iSelectOption &= ~option;
-		} else {
-			iSelectOption |= option;
-		}
-		if (option == SelectOption_EnableMultipleSelection) {
-			SciCall_SetMultipleSelection(iSelectOption & SelectOption_EnableMultipleSelection);
-		} else if (option == SelectOption_UndoRedoRememberSelection) {
-			SciCall_SetUndoSelectionHistory((iSelectOption & SelectOption_UndoRedoRememberSelection) ? (SC_UNDO_SELECTION_HISTORY_ENABLED | SC_UNDO_SELECTION_HISTORY_SCROLL): SC_UNDO_SELECTION_HISTORY_DISABLED);
-		}
-	} break;
-
-	case IDM_LINE_SELECTION_MODE_NONE:
-		iLineSelectionMode = LOWORD(wParam) - IDM_LINE_SELECTION_MODE_NONE;
-		if (iLineSelectionMode == LineSelectionMode_None) {
-			SciCall_SetSelectionMode(SC_SEL_STREAM);
-		}
 		break;
 
 	case IDM_VIEW_MARKOCCURRENCES_OFF:
@@ -5009,11 +4533,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	case IDM_VIEW_WORDWRAPSYMBOLS:
 		bShowWordWrapSymbols = !bShowWordWrapSymbols;
 		SetWrapVisualFlags();
-		break;
-
-	case IDM_VIEW_SHOWCALLTIP_OFF:
-		callTipInfo.showCallTip = static_cast<ShowCallTip>(LOWORD(wParam) - IDM_VIEW_SHOWCALLTIP_OFF);
-		SciCall_SetMouseDwellTime((callTipInfo.showCallTip == ShowCallTip_None)? SC_TIME_FOREVER : CallTipDefaultMouseDwellTime);
 		break;
 
 	case IDM_VIEW_MATCHBRACES:
@@ -5130,17 +4649,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		UpdateToolbar();
 		break;
 
-	case IDM_VIEW_TRANSPARENT:
-	{
-		const TransparentMode mode = static_cast<TransparentMode>(LOWORD(wParam) - IDM_VIEW_TRANSPARENT + 1);
-		bTransparentMode = (bTransparentMode != mode) ? mode : TransparentMode_None;
-		SetWindowTransparentMode(hwnd, bTransparentMode == TransparentMode_Always, iOpacityLevel);
-	} break;
-
-	case IDM_VIEW_SCROLLPASTLASTLINE_ONE:
-		iEndAtLastLine = LOWORD(wParam) - IDM_VIEW_SCROLLPASTLASTLINE_ONE;
-		SciCall_SetEndAtLastLine(iEndAtLastLine);
-		break;
 
 	case IDM_SET_RENDER_TECH_GDI:
 	case IDM_SET_RENDER_TECH_D2D:
@@ -5159,11 +4667,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 	}
 	break;
-
-	case IDM_SET_BIDIRECTIONAL_NONE:
-		SciCall_SetBidirectional(LOWORD(wParam) - IDM_SET_BIDIRECTIONAL_NONE);
-		iBidirectional = SciCall_GetBidirectional();
-		break;
 
 	case IDM_VIEW_FONTQUALITY_DEFAULT:
 	case IDM_VIEW_FONTQUALITY_NONE:
@@ -5221,20 +4724,11 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 	} break;
 
-	case IDM_VIEW_NOESCFUNC:
-		iEscFunction = static_cast<EscFunction>(LOWORD(wParam) - IDM_VIEW_NOESCFUNC);
-		break;
-
 	case IDM_VIEW_SAVESETTINGS:
 		bSaveSettings = !bSaveSettings;
 		break;
 
-	case IDM_VIEW_SAVESETTINGSNOW:
-		SaveSettingsNow(false, false);
-		break;
-
 	case IDM_HELP_ABOUT:
-		// EditDumpDocumentStyledText(szCurFile);
 		ThemedDialogBox(g_hInstance, MAKEINTRESOURCE(IDD_ABOUT), hwnd, AboutDlgProc);
 		break;
 
@@ -5243,27 +4737,8 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		break;
 
 	case IDM_HELP_PROJECT_HOME:
-	case IDM_HELP_LATEST_RELEASE:
 		OpenHelpLink(hwnd, LOWORD(wParam));
 		break;
-
-	case IDM_VIEW_TOGGLE_FULLSCREEN:
-		bInFullScreenMode = !bInFullScreenMode;
-		ToggleFullScreenMode();
-		break;
-
-	case IDM_VIEW_FULLSCREEN_ON_START:
-	{
-		const int config = 1 << (LOWORD(wParam) - IDM_VIEW_FULLSCREEN_ON_START);
-		if (iFullScreenMode & config) {
-			iFullScreenMode &= ~config;
-		} else {
-			iFullScreenMode |= config;
-		}
-		if (config != FullScreenMode_OnStartup && bInFullScreenMode) {
-			ToggleFullScreenMode();
-		}
-	} break;
 
 	case CMD_ESCAPE:
 		if (SciCall_AutoCActive()) {
@@ -5273,10 +4748,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		} else if (bInFullScreenMode) {
 			bInFullScreenMode = false;
 			ToggleFullScreenMode();
-		} else if (iEscFunction == EscFunction_Minimize) {
-			SendMessage(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
-		} else if (iEscFunction == EscFunction_Exit) {
-			ExitApplication(hwnd);
 		}
 		break;
 
@@ -5414,14 +4885,12 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 	case CMD_FINDNEXTSEL:
 	case CMD_FINDPREVSEL:
-	case IDM_EDIT_SAVEFIND:
 		EditSaveSelectionAsFindText(efrData, LOWORD(wParam), true);
 		break;
 
 	case CMD_INCLINELIMIT:
 	case CMD_DECLINELIMIT:
 		if (!bMarkLongLines) {
-			SendWMCommand(hwnd, IDM_VIEW_LONGLINEMARKER);
 		} else {
 			if (LOWORD(wParam) == CMD_INCLINELIMIT) {
 				iLongLinesLimitG++;
@@ -6260,9 +5729,6 @@ void LoadSettings() noexcept {
 	iAutoSaveOption = section.GetInt(L"AutoSaveOption", AutoSaveOption_Default);
 	dwAutoSavePeriod = section.GetInt(L"AutoSavePeriod", AutoSaveDefaultPeriod);
 
-	iValue = section.GetInt(L"EscFunction", EscFunction_None);
-	iEscFunction = clamp(static_cast<EscFunction>(iValue), EscFunction_None, EscFunction_Exit);
-
 	bAlwaysOnTop = section.GetBool(L"AlwaysOnTop", false);
 	bMinimizeToTray = section.GetBool(L"MinimizeToTray", false);
 	bTransparentMode = static_cast<TransparentMode>(section.GetInt(L"TransparentMode", TransparentMode_None));
@@ -6337,10 +5803,6 @@ void LoadSettings() noexcept {
 
 		record.cxModifyLinesDlg = section.GetInt(L"ModifyLinesDlgSizeX", 0);
 		record.cyModifyLinesDlg = section.GetInt(L"ModifyLinesDlgSizeY", 0);
-		record.cxEncloseSelectionDlg = section.GetInt(L"EncloseSelectionDlgSizeX", 0);
-		record.cyEncloseSelectionDlg = section.GetInt(L"EncloseSelectionDlgSizeY", 0);
-		record.cxInsertTagDlg = section.GetInt(L"InsertTagDlgSizeX", 0);
-		record.cyInsertTagDlg = section.GetInt(L"InsertTagDlgSizeY", 0);
 
 		record.xFindReplaceDlg = section.GetInt(L"FindReplaceDlgPosX", 0);
 		record.yFindReplaceDlg = section.GetInt(L"FindReplaceDlgPosY", 0);
@@ -6518,7 +5980,6 @@ void SaveSettings(bool bSaveSettingsNow) noexcept {
 	section.SetIntEx(L"AutoSaveOption", iAutoSaveOption, AutoSaveOption_Default);
 	section.SetIntEx(L"AutoSavePeriod", dwAutoSavePeriod, AutoSaveDefaultPeriod);
 
-	section.SetIntEx(L"EscFunction", static_cast<int>(iEscFunction), EscFunction_None);
 	section.SetBoolEx(L"AlwaysOnTop", bAlwaysOnTop, false);
 	section.SetBoolEx(L"MinimizeToTray", bMinimizeToTray, false);
 	section.SetIntEx(L"TransparentMode", static_cast<int>(bTransparentMode), TransparentMode_None);
@@ -6586,10 +6047,6 @@ void SaveWindowPosition(WCHAR *pIniSectionBuf) noexcept{
 
 	section.SetIntEx(L"ModifyLinesDlgSizeX", record.cxModifyLinesDlg, 0);
 	section.SetIntEx(L"ModifyLinesDlgSizeY", record.cyModifyLinesDlg, 0);
-	section.SetIntEx(L"EncloseSelectionDlgSizeX", record.cxEncloseSelectionDlg, 0);
-	section.SetIntEx(L"EncloseSelectionDlgSizeY", record.cyEncloseSelectionDlg, 0);
-	section.SetIntEx(L"InsertTagDlgSizeX", record.cxInsertTagDlg, 0);
-	section.SetIntEx(L"InsertTagDlgSizeY", record.cyInsertTagDlg, 0);
 
 	section.SetIntEx(L"FindReplaceDlgPosX", record.xFindReplaceDlg, 0);
 	section.SetIntEx(L"FindReplaceDlgPosY", record.yFindReplaceDlg, 0);

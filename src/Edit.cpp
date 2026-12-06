@@ -60,8 +60,6 @@ extern MRUList mruFind;
 extern MRUList mruReplace;
 extern CallTipInfo callTipInfo;
 
-static LPWSTR wchPrefixSelection;
-static LPWSTR wchAppendSelection;
 static LPWSTR wchPrefixLines;
 static LPWSTR wchAppendLines;
 
@@ -92,8 +90,6 @@ wcsftimeSig GetFunctionPointer_wcsftime() noexcept {
 #endif
 
 void Edit_ReleaseResources() noexcept {
-	NP2HeapFree(wchPrefixSelection);
-	NP2HeapFree(wchAppendSelection);
 	NP2HeapFree(wchPrefixLines);
 	NP2HeapFree(wchAppendLines);
 	if (hELSCoreDLL != nullptr) {
@@ -348,66 +344,6 @@ LPWSTR EditGetClipboardTextW(ClipboardTextType type, UINT &length) noexcept {
 
 //=============================================================================
 //
-// EditCopyAppend()
-//
-void EditCopyAppend(HWND hwnd) noexcept {
-	if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-		SciCall_Copy(false);
-		return;
-	}
-
-	char *pszText;
-	size_t cchText;
-	if (!SciCall_IsSelectionEmpty()) {
-		if (SciCall_IsRectangularSelection()) {
-			NotifyRectangularSelection();
-			return;
-		}
-
-		cchText = SciCall_GetSelTextLength();
-		cchText = NP2_align_up(cchText + 1, MEMORY_ALLOCATION_ALIGNMENT);
-		pszText = static_cast<char *>(NP2HeapAlloc(cchText * (sizeof(char) + sizeof(WCHAR))));
-		SciCall_GetSelText(pszText);
-	} else {
-		cchText = SciCall_GetLength();
-		const size_t allocSize = NP2_align_up(cchText + 1, MEMORY_ALLOCATION_ALIGNMENT);
-		pszText = static_cast<char *>(NP2HeapAlloc(allocSize * (sizeof(char) + sizeof(WCHAR))));
-		SciCall_GetText(cchText, pszText);
-		cchText = allocSize;
-	}
-
-	const UINT cpEdit = SciCall_GetCodePage();
-	WCHAR * const pszTextW = reinterpret_cast<WCHAR *>(pszText + cchText);
-	UINT cchTextW = MultiByteToWideChar(cpEdit, 0, pszText, -1, pszTextW, static_cast<int>(cchText));
-
-	if (cchTextW > 1 && OpenClipboard(GetParent(hwnd))) {
-		HANDLE hOld = GetClipboardData(CF_UNICODETEXT);
-		LPCWSTR pszOld = static_cast<LPCWSTR>(GlobalLock(hOld));
-
-		cchText = sizeof(WCHAR)*cchTextW;
-		cchTextW = lstrlen(pszOld);
-		const size_t size = sizeof(WCHAR)*cchTextW;
-		HANDLE hNew = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, size + 4*sizeof(WCHAR) + cchText);
-		WCHAR *pszNew = static_cast<WCHAR *>(GlobalLock(hNew));
-
-		memcpy(pszNew, pszOld, size);
-		pszNew += cchTextW;
-		pszNew[0] = L'\r';
-		pszNew[1] = L'\n';
-		pszNew[2] = L'\r';
-		pszNew[3] = L'\n';
-		memcpy(pszNew + 4, pszTextW, cchText);
-
-		GlobalUnlock(hOld);
-		GlobalUnlock(hNew);
-
-		EmptyClipboard();
-		SetClipboardData(CF_UNICODETEXT, hNew);
-		CloseClipboard();
-	}
-
-	NP2HeapFree(pszText);
-}
 
 //=============================================================================
 //
@@ -1402,42 +1338,9 @@ int StringMapCase(LPCWSTR pszTextW, int cchTextW, DWORD flags, LPWSTR &pszMapped
 	return charsConverted;
 }
 
-// TODO: Unicode Text Segmentation https://www.unicode.org/reports/tr29/
-constexpr wchar_t ToHalfwidth(wchar_t ch) noexcept {
-	if (ch > 0xFF00 && ch < 0xFF5F) {
-		return ch - 0xFEE0;
-	}
-	return ch;
-}
 
-constexpr bool IsWordSingleQuote(wchar_t ch) noexcept {
-	return ch == L'\'' || ch == L'`'
-		|| ch == 0x00B4 // ACUTE ACCENT
-		|| ch == 0x0384 // GREEK TONOS
-		|| ch == 0x2018 // LEFT SINGLE QUOTATION MARK
-		|| ch == 0x2019 // RIGHT SINGLE QUOTATION MARK
-		;
-}
 
-constexpr bool IsWordSpace(wchar_t ch) noexcept {
-	ch = ToHalfwidth(ch);
-	return IsASpace(ch)
-		|| ch == L'[' || ch == L']' || ch == L'(' || ch == L')' || ch == L'{' || ch == L'}'
-		|| ch == 0x0085 // NEXT LINE
-		|| ch == 0x2028 // LINE SEPARATOR
-		|| ch == 0x2029 // PARAGRAPH SEPARATOR
-		;
-}
 
-constexpr bool IsSentenceTerminator(wchar_t ch) noexcept {
-	ch = ToHalfwidth(ch);
-	return ch == L'\r' || ch == L'\n'
-		|| ch == L'.' || ch == L';' || ch == L'!' || ch == L'?'
-		|| ch == 0x0085 // NEXT LINE
-		|| ch == 0x2028 // LINE SEPARATOR
-		|| ch == 0x2029 // PARAGRAPH SEPARATOR
-		;
-}
 
 }
 
@@ -1449,32 +1352,6 @@ char *EditMapTextCase(int menu, const char *pszText, size_t &iSelCount, UINT cpE
 	DWORD flags = 0;
 	const GUID *pGuid = nullptr;
 	switch (menu) {
-	case IDM_EDIT_CHAR2HEX:
-	case IDM_EDIT_HEX2CHAR:
-		return EditCharacterToHex(menu, pszText, iSelCount, cpEdit);
-	case IDM_EDIT_ESCAPECCHARS:
-	case IDM_EDIT_UNESCAPECCHARS:
-	case IDM_EDIT_XHTML_ESCAPE_CHAR:
-	case IDM_EDIT_XHTML_UNESCAPE_CHAR:
-		return EditEscapeChars(static_cast<EscapeMenu>(menu - IDM_EDIT_ESCAPECCHARS), pszText, iSelCount);
-	case IDM_EDIT_SENTENCECASE:
-	case IDM_EDIT_TITLECASE:
-		flags = LCMAP_LINGUISTIC_CASING | LCMAP_LOWERCASE;
-		break;
-	case IDM_EDIT_MAP_FULLWIDTH:
-		flags = LCMAP_FULLWIDTH;
-		break;
-	case IDM_EDIT_MAP_HALFWIDTH:
-		flags = LCMAP_HALFWIDTH;
-		break;
-	case IDM_EDIT_MAP_SIMPLIFIED_CHINESE:
-		flags = LCMAP_SIMPLIFIED_CHINESE;
-		pGuid = &ELS_GUID_TRANSLITERATION_HANT_TO_HANS;
-		break;
-	case IDM_EDIT_MAP_TRADITIONAL_CHINESE:
-		flags = LCMAP_TRADITIONAL_CHINESE;
-		pGuid = &ELS_GUID_TRANSLITERATION_HANS_TO_HANT;
-		break;
 	case IDM_EDIT_INVERTCASE:
 	default:
 		break;
@@ -1493,43 +1370,7 @@ char *EditMapTextCase(int menu, const char *pszText, size_t &iSelCount, UINT cpE
 		if (pszMappedW == nullptr && flags != 0) {
 			charsConverted = StringMapCase(pszTextW, cchTextW, flags, pszMappedW);
 			if (charsConverted) {
-				if (menu == IDM_EDIT_TITLECASE) {
-					if (IsWin7AndAbove()) {
-						LPWSTR pszConvW = nullptr;
-						charsConverted = StringMapCase(pszMappedW, charsConverted, LCMAP_LINGUISTIC_CASING | LCMAP_TITLECASE, pszConvW);
-						NP2HeapFree(pszMappedW);
-						pszMappedW = pszConvW;
-					} else {
-						// BOOKMARK_EDITION
-						bool bNewWord = true;
-						bool bPrevWasSpace = true;
-						for (UINT i = 0; i < charsConverted; i++) {
-							const WCHAR ch = pszMappedW[i];
-							if (!IsCharAlphaNumeric(ch) && (!IsWordSingleQuote(ch) || bPrevWasSpace)) {
-								bNewWord = true;
-							} else {
-								if (bNewWord && IsCharLower(ch)) {
-									pszMappedW[i] = LOWORD(CharUpper(AsPointer<LPWSTR, LONG_PTR>(ch)));
-								}
-								bNewWord = false;
-							}
-							bPrevWasSpace = IsWordSpace(ch);
-						}
-					}
-				} else if (menu == IDM_EDIT_SENTENCECASE) {
-					bool bNewSentence = true;
-					for (UINT i = 0; i < charsConverted; i++) {
-						const WCHAR ch = pszMappedW[i];
-						if (IsSentenceTerminator(ch)) {
-							bNewSentence = true;
-						} else if (bNewSentence && IsCharAlphaNumeric(ch)) {
-							if (IsCharLower(ch)) {
-								pszMappedW[i] = LOWORD(CharUpper(AsPointer<LPWSTR, LONG_PTR>(ch)));
-							}
-							bNewSentence = false;
-						}
-					}
-				}
+				
 			}
 		}
 
@@ -1579,7 +1420,7 @@ char *EditMapTextCase(int menu, const char *pszText, size_t &iSelCount, UINT cpE
 
 //=============================================================================
 //
-// EditURLEncode()
+// EditURLEncodeSelection()
 //
 LPWSTR EditURLEncodeSelection(DWORD *cchEscapedW, bool component) noexcept {
 	*cchEscapedW = 0;
@@ -1614,472 +1455,10 @@ LPWSTR EditURLEncodeSelection(DWORD *cchEscapedW, bool component) noexcept {
 	return pszEscapedW;
 }
 
-void EditURLEncode(bool component) noexcept {
-	const Sci_Position iSelCount = SciCall_GetSelTextLength();
-	if (iSelCount == 0) {
-		return;
-	}
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
 
-	DWORD cchEscapedW;
-	LPWSTR pszEscapedW = EditURLEncodeSelection(&cchEscapedW, component);
-	if (pszEscapedW == nullptr) {
-		return;
-	}
 
-	const UINT cpEdit = SciCall_GetCodePage();
-	DWORD cchEscaped = cchEscapedW * kMaxMultiByteCount;
-	char *pszEscaped = static_cast<char *>(NP2HeapAlloc(cchEscaped));
-	cchEscaped = WideCharToMultiByte(cpEdit, 0, pszEscapedW, cchEscapedW, pszEscaped, cchEscaped, nullptr, nullptr);
-	EditReplaceMainSelection(cchEscaped, pszEscaped);
 
-	NP2HeapFree(pszEscaped);
-	NP2HeapFree(pszEscapedW);
-}
 
-//=============================================================================
-//
-// EditURLDecode()
-//
-void EditURLDecode() noexcept {
-	const Sci_Position iSelCount = SciCall_GetSelTextLength();
-	if (iSelCount == 0) {
-		return;
-	}
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
-
-	size_t allocSize = NP2_align_up(iSelCount + 1, MEMORY_ALLOCATION_ALIGNMENT);
-	char * const pszText = static_cast<char *>(NP2HeapAlloc(allocSize * (sizeof(char) + sizeof(WCHAR))));
-	WCHAR * const pszTextW = reinterpret_cast<LPWSTR>(pszText + allocSize);
-
-	SciCall_GetSelText(pszText);
-	const UINT cpEdit = SciCall_GetCodePage();
-	MultiByteToWideChar(cpEdit, 0, pszText, static_cast<int>(iSelCount), pszTextW, static_cast<int>(allocSize));
-
-	allocSize *= kMaxMultiByteCount;
-	char * const pszUnescaped = static_cast<char *>(NP2HeapAlloc(allocSize * (sizeof(char) + sizeof(WCHAR))));
-	WCHAR * const pszUnescapedW = reinterpret_cast<LPWSTR>(pszUnescaped + allocSize);
-
-	DWORD cchUnescapedW = static_cast<DWORD>(allocSize);
-	int cchUnescaped = cchUnescapedW;
-	UrlUnescape(pszTextW, pszUnescapedW, &cchUnescapedW, URL_UNESCAPE_AS_UTF8);
-	if (!IsWin8AndAbove()) {
-		char *ptr = pszUnescaped;
-		LPCWSTR t = pszUnescapedW;
-		WCHAR ch;
-		while ((ch = *t++) != 0) {
-			if (ch > 0xff) {
-				break;
-			}
-			*ptr++ = static_cast<char>(ch);
-		}
-		*ptr = '\0';
-		if (ptr == pszUnescaped + cchUnescapedW && IsUTF8(pszUnescaped, cchUnescapedW)) {
-			cchUnescapedW = MultiByteToWideChar(CP_UTF8, 0, pszUnescaped, cchUnescapedW, pszUnescapedW, cchUnescaped);
-		}
-	}
-
-	cchUnescaped = WideCharToMultiByte(cpEdit, 0, pszUnescapedW, cchUnescapedW, pszUnescaped, static_cast<int>(allocSize), nullptr, nullptr);
-	EditReplaceMainSelection(cchUnescaped, pszUnescaped);
-
-	NP2HeapFree(pszText);
-	NP2HeapFree(pszUnescaped);
-}
-
-// XML/HTML predefined entity
-// https://en.wikipedia.org/wiki/List_of_XML_and_HTML_character_entity_references
-// https://html.spec.whatwg.org/multipage/named-characters.html#named-character-references
-// &quot;	["]
-// &amp;	[&]
-// &apos;	[']
-// &lt;		[<]
-// &gt;		[>]
-char *EditEscapeChars(EscapeMenu menu, const char *pszText, size_t &iSelCount) noexcept {
-	// same as TransformBackslashes() and BuiltinRegex::SubstituteByPosition()
-	static constexpr char backslashTable['x' - '\\' + 1] = {
-		'\\',	// '\'
-		0,		// ]
-		0,		// ^
-		0,		// _
-		0,		// `
-		'\a',	// a
-		'\b',	// b
-		0,		// c
-		0,		// d
-		'\x1B',	// e
-		'\f',	// f
-		0,		// g
-		0,		// h
-		0,		// i
-		0,		// j
-		0,		// k
-		0,		// l
-		0,		// m
-		'\n',	// n
-		0,		// o
-		0,		// p
-		0,		// q
-		'\r',	// r
-		0,		// s
-		'\t',	// t
-		'\x86',	// u
-		'\v',	// v
-		0,		// w
-		'\x84',	// x
-	};
-
-	const DBCSByteMask *byteMask = nullptr;
-	SciCall_GetDBCSByteMask(byteMask);
-	char * const pszOut = static_cast<char *>(NP2HeapAlloc((iSelCount + 1) * 6));
-	const int rid = pLexCurrent->rid;
-	size_t outLen = 0;
-	for (size_t index = 0; index < iSelCount; index++) {
-		uint8_t ch = pszText[index];
-		const uint8_t chNext = pszText[index + 1];
-		switch (ch) {
-		case '\\':
-			if (menu == EscapeMenu::CxxEscape) {
-				pszOut[outLen++] = '\\';
-			} else if (menu == EscapeMenu::CxxUnescape) {
-				if (chNext == '\\') {
-					index++;
-				} else if (rid != NP2LEX_RESOURCESCRIPT && (chNext == '\"' || chNext == '\'')) {
-					ch = chNext;
-					index++;
-				} else if (chNext != 'e') {
-					const unsigned offset = chNext - '\\';
-					const uint8_t escape = (offset < sizeof(backslashTable)) ? backslashTable[offset] : '\0';
-					if (static_cast<signed char>(escape) > 0) {
-						ch = escape;
-						index++;
-					}
-				}
-			}
-			break;
-
-		case '\"':
-			if (menu == EscapeMenu::CxxEscape) {
-				pszOut[outLen++] = (rid == NP2LEX_RESOURCESCRIPT)? '\"' : '\\';
-			} else if (menu == EscapeMenu::CxxUnescape && chNext == '\"' && rid == NP2LEX_RESOURCESCRIPT) {
-				index++;
-			} else if (menu == EscapeMenu::HtmlEscape) {
-				ch = ';';
-				StrCpyExNull(pszOut + outLen, "&quot");
-				outLen += CSTRLEN("&quot");
-			}
-			break;
-
-		case '\'':
-			if (menu == EscapeMenu::CxxEscape && rid != NP2LEX_RESOURCESCRIPT) {
-				pszOut[outLen++] = '\\';
-			} else if (menu == EscapeMenu::HtmlEscape) {
-				ch = ';';
-				StrCpyExNull(pszOut + outLen, "&apos");
-				outLen += CSTRLEN("&apos");
-			}
-			break;
-
-		case '&':
-			if (menu == EscapeMenu::HtmlEscape) {
-				ch = ';';
-				StrCpyExNull(pszOut + outLen, "&amp");
-				outLen += CSTRLEN("&amp");
-			} else if (menu == EscapeMenu::HtmlUnescape && chNext >= 'a' && chNext <= 'z') {
-				// named character reference is case sensitive
-				char entity[6]{};
-				entity[0] = chNext;
-				unsigned len = 1;
-				size_t offset = index + 2;
-				uint8_t next;
-				do {
-					next = pszText[offset++];
-					if (next >= 'a' && next <= 'z') {
-						entity[len++] = next;
-					} else {
-						break;
-					}
-				} while (len < sizeof(entity) - 1 && offset < iSelCount);
-				if (next == ';') {
-					if (StrEqualEx(entity, "amp")) {
-						next = '&';
-					} else if (StrEqualEx(entity, "quot")) {
-						next = '\"';
-					} else if (StrEqualEx(entity, "apos")) {
-						next = '\'';
-					} else if (StrEqualEx(entity, "lt")) {
-						next = '<';
-					} else if (StrEqualEx(entity, "gt")) {
-						next = '>';
-					}
-					if (next != ';') {
-						ch = next;
-						index += len + 1;
-					}
-				}
-			}
-			break;
-
-		default:
-			if (menu == EscapeMenu::CxxEscape) {
-				const unsigned offset = ch - '\a';
-				if (offset <= '\r' - '\a') {
-					ch = "abtnvfr"[offset];
-					pszOut[outLen++] = '\\';
-				}
-			} else if (menu == EscapeMenu::HtmlEscape) {
-				if (ch == '<') {
-					ch = ';';
-					StrCpyEx(pszOut + outLen, "&lt");
-					outLen += CSTRLEN("&lt");
-				} else if (ch == '>') {
-					ch = ';';
-					StrCpyEx(pszOut + outLen, "&gt");
-					outLen += CSTRLEN("&gt");
-				}
-			}
-			break;
-		}
-
-		pszOut[outLen++] = ch;
-		if (byteMask && byteMask->IsLeadByte(ch) && byteMask->IsTrailByte(chNext)) {
-			pszOut[outLen++] = chNext;
-			index++;
-		}
-	}
-	iSelCount = outLen;
-	return pszOut;
-}
-
-/*				C/C++	C#	Java	JS	JSON	Python	PHP	Lua		Go
-\ooo		3	1			1					1		1	1/ddd	1
-\xHH		2	1		1			1			1		1			1
-\uHHHH		4	1			1		1	1		1					1
-\UHHHHHHHH	8	1								1					1
-\xHHHH		4			1
-\uHHHHHH	6				1
-*/
-#define BMP_UNICODE_HEX_DIGIT	4
-#define MAX_UNICODE_HEX_DIGIT	8
-char *EditCharacterToHex(int menu, LPCSTR lpszSelection, size_t &iSelCount, UINT cpEdit) noexcept {
-	const size_t wcharLen = NP2_align_up(iSelCount + 1, MEMORY_ALLOCATION_ALIGNMENT);
-	const size_t offset = wcharLen * (2 + BMP_UNICODE_HEX_DIGIT);
-	const size_t allocSize = offset + wcharLen*sizeof(WCHAR);
-	char * const pszText = static_cast<char *>(NP2HeapAlloc(allocSize));
-	WCHAR * const pszTextW = reinterpret_cast<WCHAR *>(pszText + offset);
-
-	const UINT count = MultiByteToWideChar(cpEdit, 0, lpszSelection, static_cast<int>(iSelCount), pszTextW, static_cast<int>(wcharLen));
-	const WCHAR * const end = pszTextW + count;
-	const WCHAR *p = pszTextW;
-	iSelCount = 0;
-	if (menu == IDM_EDIT_CHAR2HEX) {
-		size_t outLen = 0;
-		do {
-			const WCHAR c = *p++;
-			if (c <= 0xFF) {
-				outLen += sprintf(pszText + outLen, "\\x%02X", c); // \xHH
-			} else {
-				outLen += sprintf(pszText + outLen, "\\u%04X", c); // \uHHHH
-			}
-		} while (p < end);
-		if (count == 2 && IS_SURROGATE_PAIR(pszTextW[0], pszTextW[1])) {
-			const UINT value = UTF16_TO_UTF32(pszTextW[0], pszTextW[1]);
-			outLen += sprintf(pszText + outLen, " U+%06X", value);
-		}
-
-		iSelCount = outLen;
-		return pszText;
-	}
-
-	WCHAR *t = pszTextW;
-	bool changed = false;
-	do {
-		UINT wc = *p++;
-		const wchar_t chNext = p[0];
-		if ((wc == L'\\' && (chNext == L'x' || UnsafeUpper(chNext) == 'U')) || (wc == L'U' && chNext == L'+')) {
-			// \x[2, 4], \u[4], \U[8], U+[4, 6]
-			#define mask_offset(c)	((((c) + ((c) >> 4)) & 3) * 8)
-			constexpr unsigned mask = ((2 | (4 << 4)) << mask_offset('x'))
-				| ((4 | (4 << 4)) << mask_offset('u'))
-				| ((8 | (8 << 4)) << mask_offset('U'))
-				| ((4 | (6 << 4)) << mask_offset('+'));
-			unsigned minCount = (mask >> mask_offset(chNext)) & 0xff;
-			const unsigned digitCount = minCount >> 4;
-			minCount &= 15;
-			#undef mask_offset
-			UINT value = 0;
-			unsigned ucc = 1;
-			p++;
-			for (; ucc <= digitCount; ucc++) {
-				const int hex = GetHexDigit(*p);
-				if (hex < 0) {
-					break;
-				}
-				value = (value << 4) | hex;
-				p++;
-			}
-			if ((ucc & 1) == 0) { // strip odd hex
-				p--;
-				value >>= 4;
-				ucc--;
-			}
-			if (ucc > minCount && value <= MAX_UNICODE) {
-				changed = true;
-				// see UTF16FromUTF32Character() in UniConversion.h
-				if (value < SUPPLEMENTAL_PLANE_FIRST) {
-					wc = value;
-				} else {
-					*t++ = static_cast<WCHAR>(((value - SUPPLEMENTAL_PLANE_FIRST) >> 10) + SURROGATE_LEAD_FIRST);
-					wc = (value & 0x3ff) + SURROGATE_TRAIL_FIRST;
-				}
-			} else {
-				p -= ucc;
-			}
-		}
-		*t++ = static_cast<WCHAR>(wc);
-	} while (p < end);
-
-	if (changed) {
-		*t = L'\0';
-		iSelCount = WideCharToMultiByte(cpEdit, 0, pszTextW, static_cast<int>(t - pszTextW), pszText, static_cast<int>(allocSize), nullptr, nullptr);
-	}
-
-	return pszText;
-}
-
-void EditShowHex() noexcept {
-	const Sci_Position iSelCount = SciCall_GetSelTextLength();
-	if (iSelCount == 0) {
-		return;
-	}
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
-
-	const size_t allocSize = NP2_align_up(iSelCount + 1, MEMORY_ALLOCATION_ALIGNMENT);
-	char *pszText = static_cast<char *>(NP2HeapAlloc(allocSize * 4));
-	char *pszOut = pszText + allocSize;
-	SciCall_GetSelBytes(pszText);
-	const uint8_t *p = reinterpret_cast<const uint8_t *>(pszText);
-	const uint8_t * const end = p + iSelCount;
-	char *t = pszOut;
-	*t++ = '[';
-	do {
-		const uint8_t c = *p++;
-		*t++ = "0123456789ABCDEF"[c >> 4];
-		*t++ = "0123456789ABCDEF"[c & 15];
-		*t++ = ' ';
-	} while (p < end);
-	t[-1] = ']';
-
-	const Sci_Position iSelEnd = SciCall_GetSelectionEnd();
-	SciCall_InsertText(iSelEnd, pszOut);
-	SciCall_SetSel(iSelEnd, iSelEnd + (t - pszOut));
-	NP2HeapFree(pszText);
-}
-
-void EditBase64Encode(Base64EncodingFlag encodingFlag) noexcept {
-	const size_t iSelByte = SciCall_GetSelTextLength();
-	if (iSelByte == 0) {
-		return;
-	}
-	if (SciCall_IsRectangularSelection()){
-		NotifyRectangularSelection();
-		return;
-	}
-
-	const size_t allocSize = NP2_align_up(iSelByte + 1, MEMORY_ALLOCATION_ALIGNMENT);
-	size_t outLen = (allocSize*4)/3 + 4 + MAX_PATH*2;
-	char * const input = static_cast<char *>(NP2HeapAlloc(allocSize + outLen));
-	SciCall_GetSelBytes(input);
-	char * const output = input + allocSize;
-	outLen = 0;
-	if (encodingFlag == Base64EncodingFlag_HtmlEmbeddedImage) {
-		memcpy(output, "<img src=\"data:image/", CSTRLEN("<img src=\"data:image/"));
-		outLen = CSTRLEN("<img src=\"data:image/");
-		LPCWSTR suffix = PathFindExtension(szCurFile);
-		if (*suffix == L'.') {
-			// image file extension should be ASCII
-			++suffix;
-			while (*suffix) {
-				output[outLen++] = static_cast<char>(ToLowerA(*suffix++));
-			}
-		}
-		StrCpyExNull(output + outLen, ";base64,");
-		outLen += CSTRLEN(";base64,");
-	}
-	outLen += Base64Encode(output + outLen, reinterpret_cast<const uint8_t *>(input), iSelByte, encodingFlag == Base64EncodingFlag_UrlSafe);
-	if (encodingFlag == Base64EncodingFlag_HtmlEmbeddedImage) {
-		StrCpyExNull(output + outLen, "\" />");
-		outLen += CSTRLEN("\" />");
-	}
-
-	EditReplaceMainSelection(outLen, output);
-	NP2HeapFree(input);
-}
-
-void EditBase64Decode(bool decodeAsHex) noexcept {
-	size_t iSelByte = SciCall_GetSelTextLength();
-	if (iSelByte == 0) {
-		return;
-	}
-	if (SciCall_IsRectangularSelection()){
-		NotifyRectangularSelection();
-		return;
-	}
-
-	const size_t allocSize = NP2_align_up(iSelByte + 1, MEMORY_ALLOCATION_ALIGNMENT);
-	size_t outLen = (allocSize*3)/4 + 4;
-	char *input = static_cast<char *>(NP2HeapAlloc(allocSize + outLen));
-	SciCall_GetSelText(input);
-	uint8_t *output = reinterpret_cast<uint8_t *>(input + allocSize);
-	outLen = Base64Decode(output, reinterpret_cast<const uint8_t *>(input), iSelByte);
-	if (outLen != 0) {
-		if(decodeAsHex) {
-			const int iEOLMode = SciCall_GetEOLMode();
-			iSelByte = outLen*3 + outLen/8 + 1;
-			char *pszOut = static_cast<char *>(NP2HeapAlloc(iSelByte));
-			char *t = pszOut;
-			size_t i = 0;
-			do {
-				const uint8_t c = output[i++];
-				*t++ = "0123456789ABCDEF"[c >> 4];
-				*t++ = "0123456789ABCDEF"[c & 15];
-				*t++ = ' ';
-				if ((i & 15) == 0) {
-					--t;
-					switch (iEOLMode) {
-					default: // SC_EOL_CRLF
-						*t++ = '\r';
-						*t++ = '\n';
-						break;
-					case SC_EOL_LF:
-						*t++ = '\n';
-						break;
-					case SC_EOL_CR:
-						*t++ = '\r';
-						break;
-					}
-				}
-			} while (i < outLen);
-			if ((i & 15) != 0) {
-				--t;
-			}
-			outLen = t - pszOut;
-			NP2HeapFree(input);
-			input = pszOut;
-			output = reinterpret_cast<uint8_t *>(pszOut);
-		}
-		EditReplaceMainSelection(outLen, reinterpret_cast<char *>(output));
-	}
-	NP2HeapFree(input);
-}
 
 //=============================================================================
 //
@@ -2157,10 +1536,8 @@ void EditConvertNumRadix(int radix) noexcept {
 		return;
 	}
 
-	static_assert(IDM_EDIT_NUM2DEC - IDM_EDIT_NUM2BIN == 1);
-	static_assert(IDM_EDIT_NUM2OCT - IDM_EDIT_NUM2BIN == 2);
-	static_assert(IDM_EDIT_NUM2HEX - IDM_EDIT_NUM2BIN == 3);
-	radix -= IDM_EDIT_NUM2BIN;
+	static_assert(IDM_EDIT_NUM2HEX - IDM_EDIT_NUM2DEC == 2);
+	radix -= (IDM_EDIT_NUM2DEC - 1);
 	radix = (radix == 1) ? 10 : (2 << radix);
 
 	iSelCount = NP2_align_up(iSelCount + 1, MEMORY_ALLOCATION_ALIGNMENT);
@@ -3375,78 +2752,9 @@ void EditPadWithSpaces(bool bSkipEmpty, bool bNoUndoGroup) noexcept {
 
 //=============================================================================
 //
-// EditStripFirstCharacter()
-//
-void EditStripFirstCharacter() noexcept {
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
-
-	const Sci_Position iSelStart = SciCall_GetSelectionStart();
-	const Sci_Position iSelEnd = SciCall_GetSelectionEnd();
-
-	Sci_Line iLineStart = SciCall_LineFromPosition(iSelStart);
-	Sci_Line iLineEnd = SciCall_LineFromPosition(iSelEnd);
-
-	if (iLineStart != iLineEnd) {
-		if (iSelStart > SciCall_PositionFromLine(iLineStart)) {
-			iLineStart++;
-		}
-
-		if (iSelEnd <= SciCall_PositionFromLine(iLineEnd)) {
-			iLineEnd--;
-		}
-	}
-
-	SciCall_BeginUndoAction();
-	for (Sci_Line iLine = iLineStart; iLine <= iLineEnd; iLine++) {
-		const Sci_Position iPos = SciCall_PositionFromLine(iLine);
-		if (SciCall_GetLineEndPosition(iLine) > iPos) {
-			SciCall_DeleteRange(iPos, SciCall_PositionAfter(iPos) - iPos);
-		}
-	}
-	SciCall_EndUndoAction();
-}
 
 //=============================================================================
 //
-// EditStripLastCharacter()
-//
-void EditStripLastCharacter() noexcept {
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
-
-	const Sci_Position iSelStart = SciCall_GetSelectionStart();
-	const Sci_Position iSelEnd = SciCall_GetSelectionEnd();
-
-	Sci_Line iLineStart = SciCall_LineFromPosition(iSelStart);
-	Sci_Line iLineEnd = SciCall_LineFromPosition(iSelEnd);
-
-	if (iLineStart != iLineEnd) {
-		if (iSelStart >= SciCall_GetLineEndPosition(iLineStart)) {
-			iLineStart++;
-		}
-
-		if (iSelEnd < SciCall_GetLineEndPosition(iLineEnd)) {
-			iLineEnd--;
-		}
-	}
-
-	SciCall_BeginUndoAction();
-	for (Sci_Line iLine = iLineStart; iLine <= iLineEnd; iLine++) {
-		const Sci_Position iStartPos = SciCall_PositionFromLine(iLine);
-		const Sci_Position iEndPos = SciCall_GetLineEndPosition(iLine);
-
-		if (iEndPos > iStartPos) {
-			const Sci_Position iPos = SciCall_PositionBefore(iEndPos);
-			SciCall_DeleteRange(iPos, iEndPos - iPos);
-		}
-	}
-	SciCall_EndUndoAction();
-}
 
 //=============================================================================
 //
@@ -3493,126 +2801,6 @@ void EditStripTrailingBlanks(bool bIgnoreSelection) noexcept {
 
 //=============================================================================
 //
-// EditCompressSpaces()
-//
-void EditCompressSpaces() noexcept {
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
-
-	Sci_Position iSelStart = SciCall_GetSelectionStart();
-	Sci_Position iSelEnd = SciCall_GetSelectionEnd();
-	const Sci_Position iLength = SciCall_GetLength();
-	Sci_Position iSelCount;
-	char *pszIn;
-	char chPrev = '\n';
-	char chNext = '\n';
-
-	if (iSelStart == iSelEnd) {
-		iSelStart = 0;
-		iSelEnd = iLength;
-		iSelCount = iLength;
-		pszIn = static_cast<char *>(NP2HeapAlloc(iSelCount + 2));
-		SciCall_GetText(iSelCount, pszIn);
-	} else {
-		iSelCount = SciCall_GetSelTextLength();
-		pszIn = static_cast<char *>(NP2HeapAlloc(iSelCount + 2));
-		SciCall_GetSelText(pszIn);
-		if (iSelEnd < iLength) {
-			chNext = static_cast<char>(SciCall_GetCharAt(iSelEnd));
-		}
-		if (iSelStart != 0) {
-			chPrev = static_cast<char>(SciCall_GetCharAt(iSelStart - 1));
-		}
-	}
-
-	pszIn[iSelCount] = chNext;
-	const char * const end = pszIn + iSelCount;
-	char *co = pszIn;
-	bool bModified = false;
-	for (const char *ci = pszIn; ci < end;) {
-		const char ch = *ci++;
-		if (ch != ' ' && ch != '\t') {
-			chPrev = ch;
-			*co++ = ch;
-		} else if (chPrev != '\n' && chPrev != '\r') {
-			while (ci < end && (*ci == ' ' || *ci == '\t')) {
-				++ci;
-			}
-			if (*ci != '\n' && *ci != '\r') {
-				chPrev = ' ';
-				*co++ = ' ';
-				if (ch == '\t') {
-					bModified = true;
-				}
-			}
-		}
-	}
-
-	if (bModified || co < end) {
-		*co = '\0';
-		iSelCount = co - pszIn;
-		EditReplaceRange(iSelStart, iSelEnd, iSelCount, pszIn);
-	}
-	NP2HeapFree(pszIn);
-}
-
-//=============================================================================
-//
-// EditRemoveBlankLines()
-//
-void EditRemoveBlankLines(bool bMerge) noexcept {
-	if (SciCall_IsRectangularSelection()) {
-		NotifyRectangularSelection();
-		return;
-	}
-
-	Sci_Position iSelStart = SciCall_GetSelectionStart();
-	Sci_Position iSelEnd = SciCall_GetSelectionEnd();
-
-	if (iSelStart == iSelEnd) {
-		iSelStart = 0;
-		iSelEnd = SciCall_GetLength();
-	}
-
-	Sci_Line iLineStart = SciCall_LineFromPosition(iSelStart);
-	Sci_Line iLineEnd = SciCall_LineFromPosition(iSelEnd);
-
-	if (iSelStart > SciCall_PositionFromLine(iLineStart)) {
-		iLineStart++;
-	}
-
-	if (iSelEnd <= SciCall_PositionFromLine(iLineEnd) && iLineEnd != SciCall_GetLineCount() - 1) {
-		iLineEnd--;
-	}
-
-	SciCall_BeginUndoAction();
-	for (Sci_Line iLine = iLineStart; iLine <= iLineEnd;) {
-		Sci_Line nBlanks = 0;
-		while (iLine + nBlanks <= iLineEnd && SciCall_GetLineIndentPosition(iLine + nBlanks) == SciCall_GetLineEndPosition(iLine + nBlanks)) {
-			nBlanks++;
-		}
-
-		if (nBlanks == 0 || (nBlanks == 1 && bMerge)) {
-			iLine += nBlanks + 1;
-		} else {
-			if (bMerge) {
-				nBlanks--;
-			}
-
-			const Sci_Position iTargetStart = SciCall_PositionFromLine(iLine);
-			const Sci_Position iTargetEnd = SciCall_PositionFromLine(iLine + nBlanks);
-			SciCall_DeleteRange(iTargetStart, iTargetEnd - iTargetStart);
-
-			if (bMerge) {
-				iLine++;
-			}
-			iLineEnd -= nBlanks;
-		}
-	}
-	SciCall_EndUndoAction();
-}
 
 //=============================================================================
 //
@@ -4296,57 +3484,6 @@ void EditSelectWord() noexcept {
 	SciCall_SetSel(iLineStart, iLineEnd);
 }
 
-void EditSelectLines(bool currentBlock, bool lineSelection) noexcept {
-	if (lineSelection && !currentBlock) {
-		SciCall_SetSelectionMode(SC_SEL_LINES);
-		return;
-	}
-
-	// see Editor::LineSelectionRange()
-	Sci_Position iCurrentPos = SciCall_GetCurrentPos();
-	Sci_Position iAnchorPos = SciCall_GetAnchor();
-	bool backward = (iCurrentPos < iAnchorPos);
-
-	Sci_Line iLineAnchorPos = SciCall_LineFromPosition(iAnchorPos);
-	Sci_Line iLineCurPos = SciCall_LineFromPosition(iCurrentPos);
-
-	if (currentBlock) {
-		Sci_Line iLineStart = iLineCurPos;
-		const int level = SciCall_GetFoldLevel(iLineStart);
-		if (!(level & SC_FOLDLEVELHEADERFLAG)) {
-			iLineStart = SciCall_GetFoldParent(iLineStart);
-			if (iLineStart < 0) {
-				SciCall_SelectAll();
-				return;
-			}
-		}
-
-		const Sci_Line iLineEnd = SciCall_GetLastChild(iLineStart);
-		backward = backward || (iCurrentPos == iAnchorPos && iLineEnd - iLineCurPos > iLineCurPos - iLineStart);
-		if (backward) {
-			iLineCurPos = iLineStart;
-			iLineAnchorPos = iLineEnd;
-		} else {
-			iLineCurPos = iLineEnd;
-			iLineAnchorPos = iLineStart;
-		}
-	}
-
-	const Sci_Line offset = lineSelection ? 0 : 1;
-	if (backward) {
-		iLineAnchorPos = iLineAnchorPos + offset;
-	} else {
-		iLineCurPos = iLineCurPos + offset;
-	}
-
-	iAnchorPos = SciCall_PositionFromLine(iLineAnchorPos);
-	iCurrentPos = SciCall_PositionFromLine(iLineCurPos);
-	SciCall_SetSel(iAnchorPos, iCurrentPos);
-	if (lineSelection) {
-		SciCall_SetSelectionMode(SC_SEL_LINES);
-	}
-	SciCall_ChooseCaretX();
-}
 
 static LRESULT CALLBACK AddBackslashEditProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData) noexcept {
 	UNREFERENCED_PARAMETER(dwRefData);
@@ -4411,9 +3548,6 @@ void EditSaveSelectionAsFindText(EditFindReplace &efr, int menu, bool findSelect
 		efr.status |= FindReplaceStatus_HasFindText | FindReplaceStatus_FindUpdated | FindReplaceStatus_ReplaceUpdated;
 
 		switch (menu) {
-		case IDM_EDIT_SAVEFIND:
-			break;
-
 		case CMD_FINDNEXTSEL:
 			EditFindNext(efr, false);
 			break;
@@ -4890,15 +4024,7 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
 			}
 			break;
 
-		case IDACC_SAVEFIND: {
-			SendWMCommand(hwndMain, IDM_EDIT_SAVEFIND);
-			const auto &efr = *AsPointer<EditFindReplace *>(GetWindowLongPtr(hwnd, DWLP_USER));
-			SetDlgItemText(hwnd, IDC_FINDTEXT, efr.wszFind);
-			CheckDlgButton(hwnd, IDC_FINDREGEXP, BST_UNCHECKED);
-			CheckDlgButton(hwnd, IDC_FINDTRANSFORMBS, BST_UNCHECKED);
-			PostMessage(hwnd, WM_NEXTDLGCTL, AsInteger<WPARAM>(GetDlgItem(hwnd, IDC_FINDTEXT)), TRUE);
-		}
-		break;
+		
 
 		case IDC_TOGGLEFINDREPLACE: {
 			bSwitchedFindReplace |= 2;
@@ -6366,187 +5492,7 @@ bool EditAlignDlg(HWND hwnd, EditAlignMode *piAlignMode) noexcept {
 	return iResult == IDOK;
 }
 
-//=============================================================================
-//
-// EditEncloseSelectionDlgProc()
-//
-//
-static INT_PTR CALLBACK EditEncloseSelectionDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
-	UNREFERENCED_PARAMETER(lParam);
-	static const DWORD controlDefinition[] = {
-		DeferCtlMove(IDC_RESIZEGRIP2),
-		DeferCtlMove(IDOK),
-		DeferCtlMove(IDCANCEL),
-		DeferCtlSizeXY1(IDC_MODIFY_LINE_PREFIX),
-		DeferCtlMoveY1(IDC_MODIFY_LINE_TIP2),
-		DeferCtlMoveY1SizeXY2(IDC_MODIFY_LINE_APPEND),
-		MAKELONG(IDC_MODIFY_LINE_PREFIX, IDC_MODIFY_LINE_APPEND),
-	};
 
-	switch (umsg) {
-	case WM_INITDIALOG: {
-		ResizeDlg_InitY2(hwnd, &positionRecord.cxEncloseSelectionDlg, &positionRecord.cyEncloseSelectionDlg, controlDefinition, COUNTOF(controlDefinition) - 1, 50);
-
-		MultilineEditSetup(hwnd, IDC_MODIFY_LINE_PREFIX);
-		SetDlgItemText(hwnd, IDC_MODIFY_LINE_PREFIX, wchPrefixSelection);
-		MultilineEditSetup(hwnd, IDC_MODIFY_LINE_APPEND);
-		SetDlgItemText(hwnd, IDC_MODIFY_LINE_APPEND, wchAppendSelection);
-		DarkMode_InitDialog(hwnd);
-	}
-	return TRUE;
-
-	case WM_COMMAND:
-		switch (LOWORD(wParam)) {
-		case IDOK: {
-			NP2HeapFree(wchPrefixSelection);
-			NP2HeapFree(wchAppendSelection);
-			wchPrefixSelection = GetDlgItemFullText(hwnd, IDC_MODIFY_LINE_PREFIX);
-			wchAppendSelection = GetDlgItemFullText(hwnd, IDC_MODIFY_LINE_APPEND);
-
-			EditEncloseSelection(wchPrefixSelection, wchAppendSelection);
-			EndDialog(hwnd, IDOK);
-		}
-		break;
-
-		case IDCANCEL:
-			EndDialog(hwnd, IDCANCEL);
-			break;
-		}
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-//=============================================================================
-//
-// EditEncloseSelectionDlg()
-//
-void EditEncloseSelectionDlg(HWND hwnd) noexcept {
-	ThemedDialogBoxParam(g_hInstance, MAKEINTRESOURCE(IDD_ENCLOSESELECTION), hwnd, EditEncloseSelectionDlgProc, 0);
-}
-
-//=============================================================================
-//
-// EditInsertTagDlgProc()
-//
-//
-static INT_PTR CALLBACK EditInsertTagDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
-	UNREFERENCED_PARAMETER(lParam);
-	static const DWORD controlDefinition[] = {
-		DeferCtlMove(IDC_RESIZEGRIP2),
-		DeferCtlMove(IDOK),
-		DeferCtlMove(IDCANCEL),
-		DeferCtlSizeXY1(IDC_MODIFY_LINE_PREFIX),
-		DeferCtlMoveY1(IDC_MODIFY_LINE_TIP2),
-		DeferCtlMoveY1SizeXY2(IDC_MODIFY_LINE_APPEND),
-		MAKELONG(IDC_MODIFY_LINE_PREFIX, IDC_MODIFY_LINE_APPEND),
-	};
-
-	switch (umsg) {
-	case WM_INITDIALOG: {
-		ResizeDlg_InitY2(hwnd, &positionRecord.cxInsertTagDlg, &positionRecord.cyInsertTagDlg, controlDefinition, COUNTOF(controlDefinition) - 1, 75);
-
-		MultilineEditSetup(hwnd, IDC_MODIFY_LINE_PREFIX);
-		MultilineEditSetup(hwnd, IDC_MODIFY_LINE_APPEND);
-
-		HWND hwndCtl = GetDlgItem(hwnd, IDC_MODIFY_LINE_PREFIX);
-		SetWindowText(hwndCtl, L"<tag>");
-		SetFocus(hwndCtl);
-		PostMessage(hwndCtl, EM_SETSEL, 1, 4);
-		DarkMode_InitDialog(hwnd);
-	}
-	return FALSE;
-
-	case WM_COMMAND:
-		switch (LOWORD(wParam)) {
-		case IDC_MODIFY_LINE_PREFIX: {
-			if (HIWORD(wParam) == EN_CHANGE) {
-				LPWSTR wszOpen = GetDlgItemFullText(hwnd, IDC_MODIFY_LINE_PREFIX);
-				bool bClear = true;
-
-				const int len = lstrlen(wszOpen);
-				if (len >= 3) {
-					LPCWSTR pwCur = StrChr(wszOpen, L'<');
-					if (pwCur != nullptr) {
-						LPWSTR wchIns = static_cast<LPWSTR>(NP2HeapAlloc((len + 16) * sizeof(WCHAR)));
-						wchIns[0] = L'<';
-						wchIns[1] = L' ';
-						int	cchIns = 2;
-
-						++pwCur;
-						while (IsHtmlTagChar(*pwCur)) {
-							wchIns[cchIns++] = *pwCur++;
-						}
-
-						while (*pwCur && *pwCur != L'>') {
-							pwCur++;
-						}
-
-						if (*pwCur == L'>' && pwCur[-1] != L'/') {
-							wchIns[cchIns] = L' ';
-							wchIns[cchIns + 1] = L'\0';
-							if (cchIns > 3 && cchIns < 15 && (pLexCurrent->iLexer != SCLEX_XML)) {
-								char tag[16]; // HTML void tag except <p>
-#if NP2_USE_SSE2
-								const __m128i *mm = reinterpret_cast<const __m128i *>(wchIns);
-								_mm_storeu_si128(reinterpret_cast<__m128i *>(tag), _mm_packus_epi16(_mm_loadu_si128(mm), _mm_loadu_si128(mm + 1)));
-#else
-								for (int i = 0; i < 16; i++) {
-									tag[i] = static_cast<char>(wchIns[i]);
-								}
-#endif
-								if (IsHtmlVoidTag(tag + 1)) {
-									cchIns = 0;
-								}
-							}
-							if (cchIns > 2) {
-								wchIns[1] = L'/';
-								wchIns[cchIns] = L'>';
-								SetDlgItemText(hwnd, IDC_MODIFY_LINE_APPEND, wchIns);
-								bClear = false;
-							}
-						}
-						NP2HeapFree(wchIns);
-					}
-				}
-
-				if (bClear) {
-					SetDlgItemText(hwnd, IDC_MODIFY_LINE_APPEND, L"");
-				}
-				NP2HeapFree(wszOpen);
-			}
-		}
-		break;
-
-		case IDOK: {
-			LPWSTR wszOpen = GetDlgItemFullText(hwnd, IDC_MODIFY_LINE_PREFIX);
-			LPWSTR wszClose = GetDlgItemFullText(hwnd, IDC_MODIFY_LINE_APPEND);
-
-			EditEncloseSelection(wszOpen, wszClose);
-			NP2HeapFree(wszOpen);
-			NP2HeapFree(wszClose);
-			EndDialog(hwnd, IDOK);
-		}
-		break;
-
-		case IDCANCEL:
-			EndDialog(hwnd, IDCANCEL);
-			break;
-		}
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-//=============================================================================
-//
-// EditInsertTagDlg()
-//
-void EditInsertTagDlg(HWND hwnd) noexcept {
-	ThemedDialogBoxParam(g_hInstance, MAKEINTRESOURCE(IDD_INSERTTAG), hwnd, EditInsertTagDlgProc, 0);
-}
 
 static inline int GetDaylightSavingTimeFlag() noexcept {
 	// https://en.cppreference.com/w/c/chrono/tm
@@ -6691,15 +5637,7 @@ static const UnicodeControlCharacter kUnicodeControlCharacterTable[] = {
 	{ "\xc2\xad", "SHY" },		// U+00AD	SHY		Soft hyphen
 };
 
-void EditInsertUnicodeControlCharacter(int menu) noexcept {
-	menu = menu - IDM_INSERT_UNICODE_LRM;
-	const UnicodeControlCharacter ucc = kUnicodeControlCharacterTable[menu];
-	if (ucc.uccUTF8[1] != '\0' && iCurrentEncoding == CPI_DEFAULT) {
-		// TODO: convert from UTF-8 to ANSI.
-		return;
-	}
-	SciCall_ReplaceSel(ucc.uccUTF8);
-}
+
 
 void EditShowUnicodeControlCharacter(bool bShow) noexcept {
 	for (const auto ucc : kUnicodeControlCharacterTable) {
@@ -6958,7 +5896,6 @@ void TryBrowseFile(HWND hwnd, LPCWSTR pszFile, bool bWarn) noexcept {
 	if (AsInteger<INT_PTR>(sei.hInstApp) < 32) {
 		if (bWarn) {
 			if (MsgBoxWarn(MB_YESNO, IDS_ERR_BROWSE) == IDYES) {
-				OpenHelpLink(hwnd, IDM_HELP_LATEST_RELEASE);
 			}
 		} else if (StrNotEmpty(pszFile)) {
 			OpenContainingFolder(hwnd, pszFile, false);
@@ -7913,104 +6850,4 @@ void FoldAltArrow(int key, int mode) noexcept {
 	}
 }
 
-void EditGotoBlock(int menu) noexcept {
-	const Sci_Position iCurPos = SciCall_GetCurrentPos();
-	const Sci_Line iCurLine = SciCall_LineFromPosition(iCurPos);
 
-	Sci_Line iLine = iCurLine;
-	int level = SciCall_GetFoldLevel(iLine);
-	if (!(level & SC_FOLDLEVELHEADERFLAG)) {
-		iLine = SciCall_GetFoldParent(iLine);
-	}
-
-	switch (menu) {
-	case IDM_EDIT_GOTO_BLOCK_START:
-		break;
-
-	case IDM_EDIT_GOTO_BLOCK_END:
-		if (iLine >= 0) {
-			iLine = SciCall_GetLastChild(iLine);
-		}
-		break;
-
-	case IDM_EDIT_GOTO_PREVIOUS_BLOCK:
-	case IDM_EDIT_GOTO_PREV_SIBLING_BLOCK: {
-		bool sibling = menu == IDM_EDIT_GOTO_PREV_SIBLING_BLOCK;
-		Sci_Line line = iCurLine - 1;
-		Sci_Line first = -1;
-		level &= SC_FOLDLEVELNUMBERMASK;
-
-		while (line >= 0) {
-			const int lev = SciCall_GetFoldLevel(line);
-			 if ((lev & SC_FOLDLEVELHEADERFLAG) && line != iLine) {
-				if (sibling) {
-					if (first < 0) {
-						first = line;
-					}
-					if (level >= (lev & SC_FOLDLEVELNUMBERMASK)) {
-						iLine = line;
-						sibling = false;
-						break;
-					}
-					line = SciCall_GetFoldParent(line);
-					continue;
-				}
-
-				iLine = line;
-				break;
-			}
-			--line;
-		}
-		if (sibling && first >= 0) {
-			iLine = first;
-		}
-	}
-	break;
-
-	case IDM_EDIT_GOTO_NEXT_BLOCK:
-	case IDM_EDIT_GOTO_NEXT_SIBLING_BLOCK: {
-		const Sci_Line lineCount = SciCall_GetLineCount();
-		if (iLine >= 0) {
-			iLine = SciCall_GetLastChild(iLine);
-		}
-
-		bool sibling = menu == IDM_EDIT_GOTO_NEXT_SIBLING_BLOCK;
-		Sci_Line line = iCurLine + 1;
-		Sci_Line first = -1;
-		if (sibling && iLine > 0 && (level & SC_FOLDLEVELHEADERFLAG)) {
-			line = iLine + 1;
-		}
-		level &= SC_FOLDLEVELNUMBERMASK;
-
-		while (line < lineCount) {
-			const int lev = SciCall_GetFoldLevel(line);
-			if (lev & SC_FOLDLEVELHEADERFLAG) {
-				if (sibling) {
-					if (first < 0) {
-						first = line;
-					}
-					if (level >= (lev & SC_FOLDLEVELNUMBERMASK)) {
-						iLine = line;
-						sibling = false;
-						break;
-					}
-					line = SciCall_GetLastChildEx(line, lev);
-				} else {
-					iLine = line;
-					break;
-				}
-			}
-			++line;
-		}
-		if (sibling && first >= 0) {
-			iLine = first;
-		}
-	}
-	break;
-	}
-
-	if (iLine >= 0 && iLine != iCurLine) {
-		const Sci_Position column = SciCall_GetColumn(iCurPos, iCurLine);
-		EditJumpTo(iLine + 1, column + 1);
-	}
-}

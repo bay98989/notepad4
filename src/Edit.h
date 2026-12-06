@@ -169,7 +169,6 @@ LPWSTR EditGetClipboardTextW(ClipboardTextType type, UINT &length) noexcept;
 inline char *EditGetClipboardText(UINT &length) noexcept {
 	return reinterpret_cast<char *>(EditGetClipboardTextW(ClipboardTextType::DocumentBytes, length));
 }
-void	EditCopyAppend(HWND hwnd) noexcept;
 
 constexpr int GetScintillaEOLMode(int mode) noexcept {
 	constexpr UINT mask = (SC_EOL_CRLF << 2*0) | (SC_EOL_LF << 2*1) | (SC_EOL_CR << 2*2);
@@ -187,27 +186,9 @@ bool	EditSaveFile(LPCWSTR pszFile, int saveFlag, EditFileIOStatus &status) noexc
 
 void	EditReplaceMainSelection(Sci_Position cchText, LPCSTR pszText) noexcept;
 
-enum class EscapeMenu {
-	CxxEscape,
-	CxxUnescape,
-	HtmlEscape,
-	HtmlUnescape,
-};
 
-void	EditURLEncode(bool component) noexcept;
-void	EditURLDecode() noexcept;
-char*	EditEscapeChars(EscapeMenu menu, const char *pszText, size_t &iSelCount) noexcept;
 void	EditCalculateExpr(int menu);
-char*	EditCharacterToHex(int menu, LPCSTR lpszSelection, size_t &iSelCount, UINT cpEdit) noexcept;
-void	EditShowHex() noexcept;
 
-enum Base64EncodingFlag {
-	Base64EncodingFlag_Default,
-	Base64EncodingFlag_UrlSafe,
-	Base64EncodingFlag_HtmlEmbeddedImage,
-};
-void	EditBase64Encode(Base64EncodingFlag encodingFlag) noexcept;
-void	EditBase64Decode(bool decodeAsHex) noexcept;
 void	EditConvertNumRadix(int radix) noexcept;
 void	EditModifyNumber(bool bIncrease);
 
@@ -221,11 +202,7 @@ void	EditAlignText(EditAlignMode nMode) noexcept;
 void	EditEncloseSelection(LPCWSTR pwszOpen, LPCWSTR pwszClose) noexcept;
 void	EditToggleLineComments(LPCWSTR pwszComment, int commentFlag) noexcept;
 void	EditPadWithSpaces(bool bSkipEmpty, bool bNoUndoGroup) noexcept;
-void	EditStripFirstCharacter() noexcept;
-void	EditStripLastCharacter() noexcept;
 void	EditStripTrailingBlanks(bool bIgnoreSelection) noexcept;
-void	EditCompressSpaces() noexcept;
-void	EditRemoveBlankLines(bool bMerge) noexcept;
 void	EditWrapToColumn(int nColumn/*, int nTabWidth*/) noexcept;
 void	EditJoinLinesEx() noexcept;
 void	EditSortLines(EditSortFlag iSortFlags) noexcept;
@@ -238,7 +215,6 @@ void	EditEnsureConsistentLineEndings() noexcept;
 void	EditGetExcerpt(LPWSTR lpszExcerpt, DWORD cchExcerpt) noexcept;
 
 void	EditSelectWord() noexcept;
-void	EditSelectLines(bool currentBlock, bool lineSelection) noexcept;
 void	EditSaveSelectionAsFindText(EditFindReplace &efr, int menu, bool findSelection) noexcept;
 HWND	EditFindReplaceDlg(HWND hwnd, EditFindReplace &efr, bool bReplace) noexcept;
 void	EditFindNext(EditFindReplace &efr, bool fExtendSelection) noexcept;
@@ -257,11 +233,8 @@ bool	EditLineNumDlg(HWND hwnd) noexcept;
 void	EditModifyLinesDlg(HWND hwnd) noexcept;
 void	EditColumnEditDlg(HWND hwnd) noexcept;
 void	EditMoveRectBlock(HWND hwnd, bool bRight) noexcept;
-void	EditEncloseSelectionDlg(HWND hwnd) noexcept;
-void	EditInsertTagDlg(HWND hwnd) noexcept;
 void	EditInsertDateTime(bool bShort) noexcept;
 void	EditUpdateTimestampMatchTemplate() noexcept;
-void	EditInsertUnicodeControlCharacter(int menu) noexcept;
 void	EditShowUnicodeControlCharacter(bool bShow) noexcept;
 bool	EditSortDlg(HWND hwnd, EditSortFlag *piSortFlags) noexcept;
 bool	EditAlignDlg(HWND hwnd, EditAlignMode *piAlignMode) noexcept;
@@ -280,8 +253,6 @@ void EditOpenSelection(OpenSelectionType type);
 // in Bridge.cpp
 bool	EditPrint(HWND hwnd, LPCWSTR pszDocTitle, BOOL bDefault) noexcept;
 void	EditPrintSetup(HWND hwnd) noexcept;
-void	EditDumpDocumentStyledText(LPCWSTR lpszFile);
-void	EditFormatCode(int menu) noexcept;
 
 enum {
 	MarkerNumber_Bookmark = 0,
@@ -620,7 +591,6 @@ bool	Encoding_GetFromTreeView(HWND hwnd, int *pidEncoding, bool bQuiet) noexcept
 
 UINT	CodePageFromCharSet(UINT uCharSet) noexcept;
 bool	IsUTF8(const char *data, DWORD length) noexcept;
-bool	IsUTF7(const char *pTest, DWORD nLength) noexcept;
 
 #define BOM_UTF8		0xBFBBEF
 #define BOM_UTF16LE		0xFEFF
@@ -709,7 +679,6 @@ void FoldToggleCurrentLevel(FOLD_ACTION action) noexcept;
 void FoldToggleDefault(FOLD_ACTION action) noexcept;
 void FoldClickAt(Sci_Position pos, int mode) noexcept;
 void FoldAltArrow(int key, int mode) noexcept;
-void EditGotoBlock(int menu) noexcept;
 
 enum SelectOption {
 	SelectOption_None = 0,

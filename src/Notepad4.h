@@ -132,12 +132,6 @@ enum {
 #define ID_PASTEBOARDTIMER			0xA001	// paste board timer
 #define ID_AUTOSAVETIMER			0xA002	// AutoSave timer
 
-enum EscFunction {
-	EscFunction_None = 0,
-	EscFunction_Minimize,
-	EscFunction_Exit,
-};
-
 enum TransparentMode {
 	TransparentMode_None = 0,
 	TransparentMode_Always,
@@ -162,7 +156,6 @@ enum PrintFooterOption {
 	PrintFooterOption_LeaveBlank,
 };
 
-#define INI_SECTION_NAME_NOTEPAD4				L"Notepad4"
 #define INI_SECTION_NAME_SETTINGS				L"Settings"
 #define INI_SECTION_NAME_FLAGS					L"Settings2"
 #define INI_SECTION_NAME_WINDOW_POSITION		L"Window Position"
@@ -172,9 +165,6 @@ enum PrintFooterOption {
 #define MRU_KEY_RECENT_FILES					L"Recent Files"
 #define MRU_KEY_RECENT_FIND						L"Recent Find"
 #define MRU_KEY_RECENT_REPLACE					L"Recent Replace"
-#define MRU_MAX_RECENT_FILES					32
-#define MRU_MAX_RECENT_FIND						32
-#define MRU_MAX_RECENT_REPLACE					32
 
 #define MAX_INI_SECTION_SIZE_SETTINGS			(8 * 1024)
 #define MAX_INI_SECTION_SIZE_FLAGS				(4 * 1024)
@@ -197,11 +187,6 @@ struct WindowPositionRecord {
 
 	int cxModifyLinesDlg;
 	int cyModifyLinesDlg;
-	int cxEncloseSelectionDlg;
-	int cyEncloseSelectionDlg;
-	int cxInsertTagDlg;
-	int cyInsertTagDlg;
-
 	int xFindReplaceDlg;
 	int yFindReplaceDlg;
 	int cxFindReplaceDlg;
