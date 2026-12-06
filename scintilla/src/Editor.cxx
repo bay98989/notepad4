@@ -5337,8 +5337,10 @@ void Editor::ButtonMoveWithModifiers(Point pt, unsigned int, KeyMod modifiers) {
 				DisplayCursor(Window::Cursor::hand);
 				SetHotSpotRange(pt);
 			} else {
+				// Custom (SEA): URL hover keeps its underline but uses the standard Windows
+				// arrow cursor instead of a hand; plain text keeps the I-beam.
 				if (hoverIndicatorPos != Sci::invalidPosition)
-					DisplayCursor(Window::Cursor::hand);
+					DisplayCursor(Window::Cursor::arrow);
 				else
 					DisplayCursor(Window::Cursor::text);
 				ClearHotSpotRange();
