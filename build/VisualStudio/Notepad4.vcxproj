@@ -356,8 +356,9 @@
     <ClCompile>
       <PreprocessorDefinitions>NDEBUG;_WIN64;_WIN32_WINNT=0x0600;WINVER=0x0600;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
-      <AdditionalOptions>/GA /Zc:threadSafeInit- /wd26429 /wd26446 /wd26472 /wd26481 /wd26482 /wd26485 /wd26486 /wd26489 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/GA /Zc:threadSafeInit- /wd26429 /wd26446 /wd26472 /wd26481 /wd26482 /wd26485 /wd26486 /wd26489 /Zi %(AdditionalOptions)</AdditionalOptions>
       <CallingConvention>VectorCall</CallingConvention>
+      <DebugInformationFormat>None</DebugInformationFormat>
     </ClCompile>
     <Link>
       <MinimumRequiredVersion>6.00</MinimumRequiredVersion>
@@ -551,7 +552,9 @@
     <ClCompile Include="..\..\scintilla\src\CallTip.cxx" />
     <ClCompile Include="..\..\scintilla\src\CaseConvert.cxx" />
     <ClCompile Include="..\..\scintilla\src\CaseFolder.cxx" />
-    <ClCompile Include="..\..\scintilla\src\CellBuffer.cxx" />
+    <ClCompile Include="..\..\scintilla\src\CellBuffer.cxx">
+      <AdditionalOptions>/wd4127 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="..\..\scintilla\src\ChangeHistory.cxx" />
     <ClCompile Include="..\..\scintilla\src\CharClassify.cxx" />
     <ClCompile Include="..\..\scintilla\src\ContractionState.cxx" />
@@ -782,6 +785,28 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\..\src\Notepad4.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\res\Encoding24.bmp" />
+    <Image Include="..\..\res\Encoding32.bmp" />
+    <Image Include="..\..\res\Encoding40.bmp" />
+    <Image Include="..\..\res\Encoding48.bmp" />
+    <Image Include="..\..\res\Next24.bmp" />
+    <Image Include="..\..\res\Next32.bmp" />
+    <Image Include="..\..\res\Next40.bmp" />
+    <Image Include="..\..\res\Next48.bmp" />
+    <Image Include="..\..\res\OpenFolder24.bmp" />
+    <Image Include="..\..\res\OpenFolder32.bmp" />
+    <Image Include="..\..\res\OpenFolder40.bmp" />
+    <Image Include="..\..\res\OpenFolder48.bmp" />
+    <Image Include="..\..\res\Prev24.bmp" />
+    <Image Include="..\..\res\Prev32.bmp" />
+    <Image Include="..\..\res\Prev40.bmp" />
+    <Image Include="..\..\res\Prev48.bmp" />
+    <Image Include="..\..\res\Toolbar24.bmp" />
+    <Image Include="..\..\res\Toolbar32.bmp" />
+    <Image Include="..\..\res\Toolbar40.bmp" />
+    <Image Include="..\..\res\Toolbar48.bmp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
