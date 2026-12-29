@@ -110,7 +110,6 @@ static TBBUTTON tbbMainWnd[] =
 	{23, 	IDT_VIEW_TOGGLEFOLDS, 	TBSTATE_ENABLED, BTNS_DROPDOWN, {0}, 0, 0},
 	{24, 	IDT_FILE_LAUNCH, 	TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0}, ///
 	{25, 	IDT_VIEW_ALWAYSONTOP, 	TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
-	{26, 	IDT_FILE_NEWWINDOW, 	TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},  ///
 	// 列编辑家族（图标索引 27-34）
 	{27, 	IDT_EDIT_MOVE_BLOCK_LEFT, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{28, 	IDT_EDIT_MOVE_BLOCK_RIGHT, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
@@ -128,27 +127,17 @@ static TBBUTTON tbbMainWnd[] =
 	{39, 	IDT_EDIT_MOVELINEDOWN, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{40, 	IDT_EDIT_JOINLINES, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{41, 	IDT_EDIT_SORTLINES, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{42, 	IDT_EDIT_TRIMLINES, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{43, 	IDT_EDIT_REMOVEBLANKLINES, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{44, 	IDT_EDIT_CONVERTUPPERCASE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{45, 	IDT_EDIT_CONVERTLOWERCASE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	// 插入/查找/文件（46-53）
 	{46, 	IDT_EDIT_INSERT_SHORTDATE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{47, 	IDT_EDIT_FINDNEXT, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{48, 	IDT_EDIT_GOTOLINE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{49, 	IDT_EDIT_FINDMATCHINGBRACE, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{50, 	IDT_FILE_OPENWITH, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{51, 	IDT_FILE_RUN, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{52, 	IDT_FILE_RECENT, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
-	{53, 	IDT_FILE_PROPERTIES, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	// 视图切换（54-60）
 	{54, 	IDT_VIEW_RESETZOOM, TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
 	{55, 	IDT_VIEW_LINENUMBERS, TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
 	{56, 	IDT_VIEW_SHOWWHITESPACE, TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
 	{57, 	IDT_VIEW_SHOWEOLS, TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
-	{58, 	IDT_VIEW_SHOWINDENTGUIDES, TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
-	{59, 	IDT_VIEW_LONGLINEMARKER, TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
-	{60, 	IDT_VIEW_TOGGLE_FULLSCREEN, TBSTATE_ENABLED, TBSTYLE_CHECK, {0}, 0, 0},
 	// 运行工具 Tool 1..10：标准工具栏按钮，默认不显示，可在“自定义工具栏”里添加
 	// iBitmap 只是占位，CreateBars 会按实际图像列表填入编号徽章的槽位
 	{61, 	IDM_RUN_TOOL_1, 	TBSTATE_ENABLED, TBSTYLE_BUTTON, {0}, 0, 0},
@@ -2640,8 +2629,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		BME_EDIT_BOOKMARKTOGGLE,
 		CMD_CTRLBACK,
 		CMD_CTRLDEL,
-		CMD_OPEN_CONTAINING_FOLDER,
-		CMD_OPEN_PATH_OR_LINK,
 		CMD_TIMESTAMPS,
 		IDM_EDIT_COMPLETEWORD,
 		IDM_EDIT_COPY,
@@ -2668,11 +2655,6 @@ void MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam) noexcept {
 		CMD_CUSTOM_ACTION2,
 		CMD_JUMP2SELEND,
 		CMD_JUMP2SELSTART,
-		CMD_ONLINE_SEARCH_BING,
-		CMD_ONLINE_SEARCH_GOOGLE,
-		CMD_ONLINE_SEARCH_WIKI,
-		CMD_CALCULATE_EXPR,
-		CMD_EVALUATE_JS_EXPR,
 		IDM_EDIT_COLUMNWRAP,
 		IDM_EDIT_CONVERTLOWERCASE,
 		IDM_EDIT_CONVERTSPACES,
@@ -3789,38 +3771,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		TryBrowseFile(hwnd, szCurFile, true);
 		break;
 
-	case IDT_FILE_NEWWINDOW:
-	{
-		const bool emptyWind = LOWORD(wParam) == IDT_FILE_NEWWINDOW;
-		if (!emptyWind && bSaveBeforeRunningTools && !FileSave(FileSaveFlag_Ask)) {
-
-
-		break;
-	
-		}
-
-		WCHAR szModuleName[MAX_PATH];
-		GetModuleFileName(nullptr, szModuleName, COUNTOF(szModuleName));
-		LPWSTR szParameters = static_cast<LPWSTR>(NP2HeapAlloc(sizeof(WCHAR) * 1024));
-		const RelaunchOption option = emptyWind ? static_cast<RelaunchOption>(RelaunchOption_NewWindow | RelaunchOption_EmptyWindow) : RelaunchOption_NewWindow;
-		GetRelaunchParameters(szParameters, szCurFile, option);
-
-		SHELLEXECUTEINFO sei;
-		memset(&sei, 0, sizeof(SHELLEXECUTEINFO));
-		sei.cbSize = sizeof(SHELLEXECUTEINFO);
-		sei.fMask = SEE_MASK_NOZONECHECKS;
-		sei.hwnd = hwnd;
-		sei.lpVerb = nullptr;
-		sei.lpFile = szModuleName;
-		sei.lpParameters = szParameters;
-		sei.lpDirectory = g_wchWorkingDirectory;
-		sei.nShow = SW_SHOWNORMAL;
-
-		ShellExecuteEx(&sei);
-		NP2HeapFree(szParameters);
-	}
-	break;
-
 	case IDT_FILE_LAUNCH:  ///工具栏上运行
 		{
 			if (runToolsCount == 0 || StrIsEmpty(runTools[0].command)) {
@@ -4174,8 +4124,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 	break;
 
 	// https://www.frenk.com/2009/12/convert-filetime-to-unix-timestamp/
-	case CMD_INSERTFILENAME_NOEXT:
-	case CMD_COPYFILENAME_NOEXT:
 	case CMD_COPYFILENAME:
 	case CMD_COPYPATHNAME: {
 		SHFILEINFO shfi;
@@ -4184,7 +4132,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 
 		const int cmd = LOWORD(wParam);
 		if (StrNotEmpty(szCurFile)) {
-			if (cmd == CMD_COPYFILENAME || cmd == CMD_INSERTFILENAME_NOEXT || cmd == CMD_COPYFILENAME_NOEXT) {
+			if (cmd == CMD_COPYFILENAME) {
 				SHGetFileInfo2(szCurFile, 0, &shfi, sizeof(SHFILEINFO), SHGFI_DISPLAYNAME);
 				pszInsert = shfi.szDisplayName;
 			} else {
@@ -4194,11 +4142,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 			GetString(IDS_UNTITLED, tchUntitled, COUNTOF(tchUntitled));
 			pszInsert = tchUntitled;
 		}
-		if (cmd == CMD_INSERTFILENAME_NOEXT || cmd == CMD_COPYFILENAME_NOEXT) {
-			PathRemoveExtension(pszInsert);
-		}
-
-		if (cmd == CMD_COPYFILENAME || cmd == CMD_COPYFILENAME_NOEXT || cmd == CMD_COPYPATHNAME) {
+		if (cmd == CMD_COPYFILENAME || cmd == CMD_COPYPATHNAME) {
 			SetClipData(hwnd, pszInsert);
 		} else {
 			char mszBuf[MAX_PATH * kMaxMultiByteCount];
@@ -4713,6 +4657,14 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		}
 		break;
 
+	case IDM_VIEW_AUTOCOMPLETION_SETTINGS:
+		if (AutoCompletionSettingsDlg(hwnd)) {
+			if ((autoCompletionConfig.iCompleteOption & AutoCompletionOption_CompleteWord) == 0) {
+				SciCall_AutoCCancel();
+			}
+		}
+		break;
+
 	case IDM_SET_FILE_AUTOSAVE: {
 		const DWORD backup = dwAutoSavePeriod;
 		if (AutoSaveSettingsDlg(hwnd)) {
@@ -4864,20 +4816,6 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
 		EditUpdateTimestampMatchTemplate();
 		break;
 
-	case CMD_OPEN_PATH_OR_LINK:
-		EditOpenSelection(OpenSelectionType_None);
-		break;
-	case CMD_OPEN_CONTAINING_FOLDER:
-		EditOpenSelection(OpenSelectionType_ContainingFolder);
-		break;
-	case CMD_CALCULATE_EXPR:
-	case CMD_EVALUATE_JS_EXPR:
-		EditCalculateExpr(LOWORD(wParam));
-		break;
-
-	case CMD_ONLINE_SEARCH_GOOGLE:
-	case CMD_ONLINE_SEARCH_BING:
-	case CMD_ONLINE_SEARCH_WIKI:
 	case CMD_CUSTOM_ACTION1:
 	case CMD_CUSTOM_ACTION2:
 		EditSelectionAction(LOWORD(wParam));
@@ -6871,14 +6809,10 @@ void UpdateToolbar() noexcept {
 	const bool hasSel = SciCall_GetSelectionStart() != SciCall_GetSelectionEnd();
 	EnableTool(IDT_EDIT_SELECTALL, nonEmpty);
 	EnableTool(IDT_EDIT_FINDNEXT, nonEmpty);
-	EnableTool(IDT_EDIT_GOTOLINE, nonEmpty);
 	EnableTool(IDT_EDIT_DELETELINE, nonEmpty);
 	EnableTool(IDT_EDIT_SORTLINES, hasSel);
-	EnableTool(IDT_EDIT_TRIMLINES, hasSel);
 	EnableTool(IDT_EDIT_CONVERTUPPERCASE, hasSel);
 	EnableTool(IDT_EDIT_CONVERTLOWERCASE, hasSel);
-	EnableTool(IDT_FILE_OPENWITH, hasPath);
-	EnableTool(IDT_FILE_PROPERTIES, hasPath);
 
 	// 列编辑家族：需要矩形选区
 	const bool rectSel = SciCall_IsRectangularSelection();
@@ -6892,9 +6826,6 @@ void UpdateToolbar() noexcept {
 	CheckTool(IDT_VIEW_LINENUMBERS, bShowLineNumbers);
 	CheckTool(IDT_VIEW_SHOWWHITESPACE, bViewWhiteSpace);
 	CheckTool(IDT_VIEW_SHOWEOLS, bViewEOLs);
-	CheckTool(IDT_VIEW_SHOWINDENTGUIDES, bShowIndentGuides);
-	CheckTool(IDT_VIEW_LONGLINEMARKER, bMarkLongLines);
-	CheckTool(IDT_VIEW_TOGGLE_FULLSCREEN, bInFullScreenMode);
 }
 
 //=============================================================================

@@ -187,7 +187,6 @@ bool	EditSaveFile(LPCWSTR pszFile, int saveFlag, EditFileIOStatus &status) noexc
 void	EditReplaceMainSelection(Sci_Position cchText, LPCSTR pszText) noexcept;
 
 
-void	EditCalculateExpr(int menu);
 
 void	EditConvertNumRadix(int radix) noexcept;
 void	EditModifyNumber(bool bIncrease);
@@ -246,7 +245,6 @@ enum OpenSelectionType {
 	OpenSelectionType_Link,
 	OpenSelectionType_File,
 	OpenSelectionType_Folder,
-	OpenSelectionType_ContainingFolder,
 };
 void EditOpenSelection(OpenSelectionType type);
 

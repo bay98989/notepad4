@@ -66,8 +66,6 @@ static LPWSTR wchAppendLines;
 // see TransliterateText()
 static HMODULE hELSCoreDLL = nullptr;
 static HMODULE hICUDLL = nullptr;
-// see EditCalculateExpr()
-HMODULE hPropSysDLL = nullptr;
 // reduce global CRT initializer and binary size,
 // static linked wcsftime() may behaviors different from system one.
 #define NP2_DYNAMIC_LOAD_wcsftime	1
@@ -97,9 +95,6 @@ void Edit_ReleaseResources() noexcept {
 	}
 	if (hICUDLL != nullptr) {
 		FreeLibrary(hICUDLL);
-	}
-	if (hPropSysDLL != nullptr) {
-		FreeLibrary(hPropSysDLL);
 	}
 #if NP2_DYNAMIC_LOAD_wcsftime
 	if (hCrtDLL) {
@@ -5789,20 +5784,14 @@ bool EditSortDlg(HWND hwnd, EditSortFlag *piSortFlags) noexcept {
 
 void EditSelectionAction(int action) noexcept {
 	const LPCWSTR kActionKeys[] = {
-		L"GoogleSearchUrl",
-		L"BingSearchUrl",
-		L"WikiSearchUrl",
 		L"CustomAction1",
 		L"CustomAction2",
 	};
 
 	WCHAR szCmdTemplate[MAX_PATH*2];
-	action -= CMD_ONLINE_SEARCH_GOOGLE;
+	action -= CMD_CUSTOM_ACTION1;
 	LPCWSTR actionKey = kActionKeys[action];
 	BOOL bCmdEnabled = IniGetString(INI_SECTION_NAME_FLAGS, actionKey, L"", szCmdTemplate, COUNTOF(szCmdTemplate));
-	if (!bCmdEnabled && action < 3) {
-		bCmdEnabled = GetString(IDS_GOOGLE_SEARCH_URL + action, szCmdTemplate, COUNTOF(szCmdTemplate));
-	}
 	if (!bCmdEnabled) {
 		return;
 	}
@@ -6132,11 +6121,7 @@ void EditOpenSelection(OpenSelectionType type) {
 			}
 		}
 
-		if (type == OpenSelectionType_ContainingFolder) {
-			if (dwAttributes == INVALID_FILE_ATTRIBUTES) {
-				type = OpenSelectionType_None;
-			}
-		} else if (dwAttributes != INVALID_FILE_ATTRIBUTES) {
+		if (dwAttributes != INVALID_FILE_ATTRIBUTES) {
 			if (dwAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 				type = OpenSelectionType_Folder;
 			} else {
@@ -6203,10 +6188,6 @@ void EditOpenSelection(OpenSelectionType type) {
 			} else {
 				OpenContainingFolder(hwndMain, link, false);
 			}
-			break;
-
-		case OpenSelectionType_ContainingFolder:
-			OpenContainingFolder(hwndMain, link, true);
 			break;
 
 		default:
