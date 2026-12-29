@@ -2267,6 +2267,249 @@ void ZoomLevelDlg(HWND hwnd, bool bBottom) noexcept {
 
 extern EditAutoCompletionConfig autoCompletionConfig;
 
+static INT_PTR CALLBACK AutoCompletionSettingsDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept {
+	UNREFERENCED_PARAMETER(lParam);
+
+	switch (umsg) {
+	case WM_INITDIALOG: {
+		int mask = autoCompletionConfig.iCompleteOption;
+		if (autoCompletionConfig.bIndentText) {
+			CheckDlgButton(hwnd, IDC_AUTO_INDENT_TEXT, BST_CHECKED);
+		}
+		if (mask & AutoCompletionOption_CloseTags) {
+			CheckDlgButton(hwnd, IDC_AUTO_CLOSE_TAGS, BST_CHECKED);
+		}
+		if (mask & AutoCompletionOption_CompleteWord) {
+			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_WORD, BST_CHECKED);
+		}
+		if (mask & AutoCompletionOption_ScanWordsInDocument) {
+			CheckDlgButton(hwnd, IDC_AUTOC_SCAN_DOCUMENT_WORDS, BST_CHECKED);
+		}
+		if (mask & AutoCompletionOption_OnlyWordsInDocument) {
+			CheckDlgButton(hwnd, IDC_AUTOC_ONLY_DOCUMENT_WORDS, BST_CHECKED);
+		}
+		if (mask & AutoCompletionOption_EnglishIMEModeOnly) {
+			CheckDlgButton(hwnd, IDC_AUTOC_ENGLISH_IME_ONLY, BST_CHECKED);
+		}
+
+		SetDlgItemInt(hwnd, IDC_AUTOC_VISIBLE_ITEM_COUNT, autoCompletionConfig.iVisibleItemCount, FALSE);
+		SendDlgItemMessage(hwnd, IDC_AUTOC_VISIBLE_ITEM_COUNT, EM_LIMITTEXT, 8, 0);
+
+		SetDlgItemInt(hwnd, IDC_AUTOC_MIN_WORD_LENGTH, autoCompletionConfig.iMinWordLength, FALSE);
+		SendDlgItemMessage(hwnd, IDC_AUTOC_MIN_WORD_LENGTH, EM_LIMITTEXT, 8, 0);
+
+		SetDlgItemInt(hwnd, IDC_AUTOC_MIN_NUMBER_LENGTH, autoCompletionConfig.iMinNumberLength, FALSE);
+		SendDlgItemMessage(hwnd, IDC_AUTOC_MIN_NUMBER_LENGTH, EM_LIMITTEXT, 8, 0);
+
+		WCHAR wch[32];
+		wsprintf(wch, L"%u ms", autoCompletionConfig.dwScanWordsTimeout);
+		SetDlgItemText(hwnd, IDC_AUTOC_SCAN_WORDS_TIMEOUT, wch);
+
+		mask = autoCompletionConfig.fCompleteScope;
+		if (mask & AutoCompleteScope_Commont) {
+			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_INSIDE_COMMONT, BST_CHECKED);
+		}
+		if (mask & AutoCompleteScope_String) {
+			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_INSIDE_STRING, BST_CHECKED);
+		}
+		if (mask & AutoCompleteScope_PlainText) {
+			CheckDlgButton(hwnd, IDC_AUTO_COMPLETE_INSIDE_PLAINTEXT, BST_CHECKED);
+		}
+
+		mask = autoCompletionConfig.fScanWordScope;
+		if (mask & AutoCompleteScope_Commont) {
+			CheckDlgButton(hwnd, IDC_SCAN_WORD_INSIDE_COMMONT, BST_CHECKED);
+		}
+		if (mask & AutoCompleteScope_String) {
+			CheckDlgButton(hwnd, IDC_SCAN_WORD_INSIDE_STRING, BST_CHECKED);
+		}
+		if (mask & AutoCompleteScope_PlainText) {
+			CheckDlgButton(hwnd, IDC_SCAN_WORD_INSIDE_PLAINTEXT, BST_CHECKED);
+		}
+
+		mask = autoCompletionConfig.fAutoCompleteFillUpMask;
+		if (mask & AutoCompleteFillUpMask_Enter) {
+			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_ENTER, BST_CHECKED);
+		}
+		if (mask & AutoCompleteFillUpMask_Tab) {
+			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_TAB, BST_CHECKED);
+		}
+		if (mask & AutoCompleteFillUpMask_Space) {
+			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_SPACE, BST_CHECKED);
+		}
+		if (mask & AutoCompleteFillUpMask_Punctuation) {
+			CheckDlgButton(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION, BST_CHECKED);
+		}
+
+		SetDlgItemText(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION_LIST, autoCompletionConfig.wszAutoCompleteFillUp);
+		SendDlgItemMessage(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION_LIST, EM_LIMITTEXT, MAX_AUTO_COMPLETION_FILLUP_LENGTH, 0);
+
+		mask = autoCompletionConfig.fAutoInsertMask;
+		if (mask & AutoInsertMask_Parenthesis) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_PARENTHESIS, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_Brace) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_BRACE, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_SquareBracket) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SQUARE_BRACKET, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_AngleBracket) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_ANGLE_BRACKET, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_DoubleQuote) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_DOUBLE_QUOTE, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_SingleQuote) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SINGLE_QUOTE, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_Backtick) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_BACKTICK, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_SpaceAfterComma) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SPACE_COMMA, BST_CHECKED);
+		}
+		if (mask & AutoInsertMask_SpaceAfterComment) {
+			CheckDlgButton(hwnd, IDC_AUTO_INSERT_SPACE_COMMENT, BST_CHECKED);
+		}
+
+		mask = autoCompletionConfig.iAsmLineCommentChar;
+		CheckRadioButton(hwnd, IDC_ASM_LINE_COMMENT_SEMICOLON, IDC_ASM_LINE_COMMENT_AT, IDC_ASM_LINE_COMMENT_SEMICOLON + mask);
+
+		DarkMode_InitDialog(hwnd);
+	}
+	return TRUE;
+
+	case WM_COMMAND:
+		switch (LOWORD(wParam)) {
+		case IDOK: {
+			autoCompletionConfig.bIndentText = IsButtonChecked(hwnd, IDC_AUTO_INDENT_TEXT);
+
+			int mask = AutoCompletionOption_None;
+			if (IsButtonChecked(hwnd, IDC_AUTO_CLOSE_TAGS)) {
+				mask |= AutoCompletionOption_CloseTags;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_WORD)) {
+				mask |= AutoCompletionOption_CompleteWord;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTOC_SCAN_DOCUMENT_WORDS)) {
+				mask |= AutoCompletionOption_ScanWordsInDocument;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTOC_ONLY_DOCUMENT_WORDS)) {
+				mask |= AutoCompletionOption_OnlyWordsInDocument;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTOC_ENGLISH_IME_ONLY)) {
+				mask |= AutoCompletionOption_EnglishIMEModeOnly;
+			}
+			autoCompletionConfig.iCompleteOption = mask;
+
+			mask = GetDlgItemInt(hwnd, IDC_AUTOC_VISIBLE_ITEM_COUNT, nullptr, FALSE);
+			autoCompletionConfig.iVisibleItemCount = max(mask, MIN_AUTO_COMPLETION_VISIBLE_ITEM_COUNT);
+
+			mask = GetDlgItemInt(hwnd, IDC_AUTOC_MIN_WORD_LENGTH, nullptr, FALSE);
+			autoCompletionConfig.iMinWordLength = max(mask, MIN_AUTO_COMPLETION_WORD_LENGTH);
+
+			mask = GetDlgItemInt(hwnd, IDC_AUTOC_MIN_NUMBER_LENGTH, nullptr, FALSE);
+			autoCompletionConfig.iMinNumberLength = max(mask, MIN_AUTO_COMPLETION_NUMBER_LENGTH);
+
+			WCHAR wch[32];
+			GetDlgItemText(hwnd, IDC_AUTOC_SCAN_WORDS_TIMEOUT, wch, COUNTOF(wch));
+			if (CRTStrToInt(wch, &mask)) {
+				autoCompletionConfig.dwScanWordsTimeout = max(mask, AUTOC_SCAN_WORDS_MIN_TIMEOUT);
+			}
+
+			mask = AutoCompleteScope_Other;
+			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_INSIDE_COMMONT)) {
+				mask |= AutoCompleteScope_Commont;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_INSIDE_STRING)) {
+				mask |= AutoCompleteScope_String;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_COMPLETE_INSIDE_PLAINTEXT)) {
+				mask |= AutoCompleteScope_PlainText;
+			}
+			autoCompletionConfig.fCompleteScope = mask;
+
+			mask = AutoCompleteScope_Other;
+			if (IsButtonChecked(hwnd, IDC_SCAN_WORD_INSIDE_COMMONT)) {
+				mask |= AutoCompleteScope_Commont;
+			}
+			if (IsButtonChecked(hwnd, IDC_SCAN_WORD_INSIDE_STRING)) {
+				mask |= AutoCompleteScope_String;
+			}
+			if (IsButtonChecked(hwnd, IDC_SCAN_WORD_INSIDE_PLAINTEXT)) {
+				mask |= AutoCompleteScope_PlainText;
+			}
+			autoCompletionConfig.fScanWordScope = mask;
+
+			mask = AutoCompleteFillUpMask_None;
+			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_ENTER)) {
+				mask |= AutoCompleteFillUpMask_Enter;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_TAB)) {
+				mask |= AutoCompleteFillUpMask_Tab;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_SPACE)) {
+				mask |= AutoCompleteFillUpMask_Space;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION)) {
+				mask |= AutoCompleteFillUpMask_Punctuation;
+			}
+
+			autoCompletionConfig.fAutoCompleteFillUpMask = mask;
+			GetDlgItemText(hwnd, IDC_AUTOC_FILLUP_PUNCTUATION_LIST, autoCompletionConfig.wszAutoCompleteFillUp, COUNTOF(autoCompletionConfig.wszAutoCompleteFillUp));
+
+			mask = AutoInsertMask_None;
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_PARENTHESIS)) {
+				mask |= AutoInsertMask_Parenthesis;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_BRACE)) {
+				mask |= AutoInsertMask_Brace;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SQUARE_BRACKET)) {
+				mask |= AutoInsertMask_SquareBracket;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_ANGLE_BRACKET)) {
+				mask |= AutoInsertMask_AngleBracket;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_DOUBLE_QUOTE)) {
+				mask |= AutoInsertMask_DoubleQuote;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SINGLE_QUOTE)) {
+				mask |= AutoInsertMask_SingleQuote;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_BACKTICK)) {
+				mask |= AutoInsertMask_Backtick;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SPACE_COMMA)) {
+				mask |= AutoInsertMask_SpaceAfterComma;
+			}
+			if (IsButtonChecked(hwnd, IDC_AUTO_INSERT_SPACE_COMMENT)) {
+				mask |= AutoInsertMask_SpaceAfterComment;
+			}
+
+			autoCompletionConfig.fAutoInsertMask = mask;
+			autoCompletionConfig.iAsmLineCommentChar = GetCheckedRadioButton(hwnd, IDC_ASM_LINE_COMMENT_SEMICOLON, IDC_ASM_LINE_COMMENT_AT) - IDC_ASM_LINE_COMMENT_SEMICOLON;
+			EditCompleteUpdateConfig();
+			SciCall_SetAutoInsertMask(mask);
+			EndDialog(hwnd, IDOK);
+		}
+		break;
+
+		case IDCANCEL:
+			EndDialog(hwnd, IDCANCEL);
+			break;
+		}
+		return TRUE;
+	}
+	return FALSE;
+}
+
+bool AutoCompletionSettingsDlg(HWND hwnd) noexcept {
+	const INT_PTR iResult = ThemedDialogBoxParam(g_hInstance, MAKEINTRESOURCE(IDD_AUTOCOMPLETION), hwnd, AutoCompletionSettingsDlgProc, 0);
+	return iResult == IDOK;
+}
+
 extern int iAutoSaveOption;
 extern DWORD dwAutoSavePeriod;
 

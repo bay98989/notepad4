@@ -81,10 +81,10 @@ void	InitZoomLevelComboBox(HWND hwnd, int nCtlId, int zoomLevel) noexcept;
 bool	GetZoomLevelComboBoxValue(HWND hwnd, int nCtrId, int *zoomLevel) noexcept;
 void	ZoomLevelDlg(HWND hwnd, bool bBottom) noexcept;
 bool	AutoSaveSettingsDlg(HWND hwnd) noexcept;
+bool	AutoCompletionSettingsDlg(HWND hwnd) noexcept;
 
 INT_PTR InfoBox(UINT uType, LPCWSTR lpstrSetting, UINT uidMessage, ...) noexcept;
 #define InfoBoxInfo(uType, lpstrSetting, uidMessage, ...)	InfoBox(MB_ICONINFORMATION | (uType), (lpstrSetting), (uidMessage), ##__VA_ARGS__)
 #define InfoBoxWarn(uType, lpstrSetting, uidMessage, ...)	InfoBox(MB_ICONEXCLAMATION | (uType), (lpstrSetting), (uidMessage), ##__VA_ARGS__)
-#define InfoBoxAsk(uType, lpstrSetting, uidMessage, ...)	InfoBox(MB_ICONQUESTION | (uType), (lpstrSetting), (uidMessage), ##__VA_ARGS__)
 
 void	SystemIntegrationDlg(HWND hwnd) noexcept;
